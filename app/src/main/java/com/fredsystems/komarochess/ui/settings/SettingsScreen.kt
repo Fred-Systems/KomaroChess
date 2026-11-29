@@ -154,6 +154,14 @@ fun SettingsScreen(
             val bytes = libs.sumOf { it.bytes }
             Text("Imported voice data: ${bytes / 1024 / 1024} MB across ${libs.count { it.installed }} commentators", fontSize = 12.sp)
             Text("Saved games: ${games.size}", fontSize = 12.sp)
+            games.take(5).forEach { game ->
+                Text(
+                    "${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(game.playedAt))} · ${game.result}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(game.pgn.take(90), fontSize = 10.sp, maxLines = 1)
+            }
             Text(
                 "Voice recordings are not bundled. Import legally obtained libraries from the Commentators tab.",
                 fontSize = 10.sp,
