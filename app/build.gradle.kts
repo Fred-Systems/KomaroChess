@@ -68,7 +68,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("ogg")
+        noCompress += listOf("ogg", "wav")
     }
 
     lint {
