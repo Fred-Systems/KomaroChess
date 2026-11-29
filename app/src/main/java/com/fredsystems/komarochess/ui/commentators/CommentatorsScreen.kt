@@ -1,0 +1,192 @@
+package com.fredsystems.komarochess.ui.commentators
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fredsystems.komarochess.audio.CommentaryCoordinator
+import com.fredsystems.komarochess.audio.CommentatorCatalog
+import com.fredsystems.komarochess.audio.CommentatorLibraryRepository
+import com.fredsystems.komarochess.data.AppSettings
+import com.fredsystems.komarochess.data.CommentaryMode
+import com.fredsystems.komarochess.data.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun CommentatorsScreen(
+    coordinator: CommentaryCoordinator,
+    settingsRepo: SettingsRepository,
+    settings: AppSettings,
+    onOpenSoundboard: (String) -> Unit
+) {
+    val libraries by coordinator.libraries.collectAsState()
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    val libraryRepo = CommentatorLibraryRepository(coordinator.context)
+
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            status = "Importing…"
+            val count = withContext(Dispatchers.IO) { libraryRepo.importZip(uri) { status = it } }
+            coordinator.refreshLibraries()
+            status = "Imported $count files"
+        }
+    }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            status = "Importing…"
+            val count = withContext(Dispatchers.IO) { libraryRepo.importFolder(uri) { status = it } }
+            coordinator.refreshLibraries()
+            status = "Imported $count files"
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text("Commentary mode", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CommentaryMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = settings.commentaryMode == mode,
+                    onClick = { scope.launch { settingsRepo.update { it.copy(commentaryMode = mode) } } },
+                    label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 11.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Voices", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(CommentatorCatalog.definitions, key = { it.id }) { def ->
+                val lib = libraries.firstOrNull { it.id == def.id }
+                val selected = settings.selectedCommentator == def.id
+                val enabled = def.id in settings.enabledCommentators
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(def.name)
+                            Spacer(Modifier.size(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(def.name, style = MaterialTheme.typography.titleSmall)
+                                Text(def.title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = enabled,
+                                onCheckedChange = { on ->
+                                    scope.launch {
+                                        settingsRepo.update { s ->
+                                            val set = s.enabledCommentators.toMutableSet()
+                                            if (on) set += def.id else set -= def.id
+                                            s.copy(enabledCommentators = set)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(def.blurb, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (lib?.installed == true) "${lib.count} recordings · ${lib.bytes / 1024 / 1024} MB · offline"
+                            else "Library not imported",
+                            fontSize = 11.sp,
+                            color = if (lib?.installed == true) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = {
+                                scope.launch { settingsRepo.update { it.copy(selectedCommentator = def.id, commentaryMode = CommentaryMode.SINGLE) } }
+                            }, enabled = lib?.installed == true) {
+                                if (selected) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
+                                Text("Use", fontSize = 11.sp)
+                            }
+                            IconButton(onClick = { onOpenSoundboard(def.id) }, enabled = lib?.installed == true) {
+                                Icon(Icons.Filled.PlayArrow, "Soundboard")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Import voice libraries",
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(
+            "Recordings are not bundled. Import a legally obtained ZIP or folder containing per-commentator folders with meta.json and .ogg files.",
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed")) }) {
+                Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
+                Text(" ZIP", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = { folderLauncher.launch(null) }) {
+                Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
+                Text(" Folder", fontSize = 11.sp)
+            }
+        }
+        if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun Avatar(name: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            name.split(' ').map { it.first() }.take(2).joinToString(""),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}

@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Check signing secrets
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.KOMARO_KEYSTORE_BASE64 }}" ]; then
+            echo "::error::KOMARO_KEYSTORE_BASE64 secret is required for a signed release."
+            exit 1
+          fi
+
+      - name: Decode signing key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          echo "${{ secrets.KOMARO_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/signing/komarochess.jks"
+          ls -l "$RUNNER_TEMP/signing/komarochess.jks"
+
+      - name: Grant Gradle permission
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build signed release APK
+        env:
+          KOMARO_KEYSTORE_PATH: ${{ runner.temp }}/signing/komarochess.jks
+          KOMARO_KEYSTORE_PASSWORD: ${{ secrets.KOMARO_KEYSTORE_PASSWORD }}
+          KOMARO_KEY_ALIAS: ${{ secrets.KOMARO_KEY_ALIAS }}
+          KOMARO_KEY_PASSWORD: ${{ secrets.KOMARO_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          test -s "$APK"
+
+      - name: Rename artifact
+        shell: bash
+        run: cp app/build/outputs/apk/release/app-release.apk KomaroChess-v1.0.0.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: KomaroChess-v1.0.0.apk
+          generate_release_notes: true
+          body: |
+            KomaroChess v1.0.0 — signed release APK.
+
+            Includes Aetheris Classic, bundled Stockfish sf_19, CC0 Lichess opening book, multi-commentator soundboard framework and Material 3 UI.
+
+            Note: voice recordings are not bundled; see README for the licensing rationale and import instructions.

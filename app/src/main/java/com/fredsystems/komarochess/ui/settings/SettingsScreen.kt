@@ -1,0 +1,200 @@
+package com.fredsystems.komarochess.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fredsystems.komarochess.audio.CommentaryCoordinator
+import com.fredsystems.komarochess.chess.BoardThemes
+import com.fredsystems.komarochess.chess.PieceSets
+import com.fredsystems.komarochess.data.AppSettings
+import com.fredsystems.komarochess.data.LibraryRepository
+import com.fredsystems.komarochess.data.SettingsRepository
+import com.fredsystems.komarochess.data.ThemeMode
+import com.fredsystems.komarochess.engine.StockfishLevel
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(
+    settingsRepo: SettingsRepository,
+    settings: AppSettings,
+    libraryRepo: LibraryRepository,
+    coordinator: CommentaryCoordinator,
+    onLevels: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val games by libraryRepo.games.collectAsState(initial = emptyList())
+    val libs by coordinator.libraries.collectAsState()
+    val scroll = rememberScrollState()
+    var boardMenu by remember { mutableStateOf(false) }
+    var pieceMenu by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Section("Appearance") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = settings.themeMode == m,
+                        onClick = { scope.launch { settingsRepo.update { it.copy(themeMode = m) } } },
+                        label = { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 11.sp) }
+                    )
+                }
+            }
+            Text("Board theme", fontSize = 12.sp)
+            OutlinedButton(onClick = { boardMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(BoardThemes.byId(settings.boardTheme).label)
+            }
+            DropdownMenu(expanded = boardMenu, onDismissRequest = { boardMenu = false }) {
+                BoardThemes.all.forEach { t ->
+                    DropdownMenuItem(text = { Text(t.label) }, onClick = {
+                        scope.launch { settingsRepo.update { it.copy(boardTheme = t.id) } }
+                        boardMenu = false
+                    })
+                }
+            }
+            Text("Piece set", fontSize = 12.sp)
+            OutlinedButton(onClick = { pieceMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(PieceSets.byId(settings.pieceSet).label)
+            }
+            DropdownMenu(expanded = pieceMenu, onDismissRequest = { pieceMenu = false }) {
+                PieceSets.all.forEach { s ->
+                    DropdownMenuItem(text = { Text(s.label) }, onClick = {
+                        scope.launch { settingsRepo.update { it.copy(pieceSet = s.id) } }
+                        pieceMenu = false
+                    })
+                }
+            }
+            SwitchRow("Show coordinates", settings.showCoordinates) {
+                scope.launch { settingsRepo.update { s -> s.copy(showCoordinates = it) } }
+            }
+        }
+
+        Section("Engine") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = settings.selectedEngine == "aetheris_classic",
+                    onClick = { scope.launch { settingsRepo.update { it.copy(selectedEngine = "aetheris_classic") } } },
+                    label = { Text("Aetheris Classic", fontSize = 11.sp) }
+                )
+                FilterChip(
+                    selected = settings.selectedEngine == "stockfish",
+                    onClick = { scope.launch { settingsRepo.update { it.copy(selectedEngine = "stockfish") } } },
+                    label = { Text("Stockfish", fontSize = 11.sp) }
+                )
+            }
+            OutlinedButton(onClick = onLevels, modifier = Modifier.fillMaxWidth()) {
+                Text("Stockfish level: ${StockfishLevel.of(settings.stockfishLevel).label}")
+            }
+            Text(
+                "The level applies only to Stockfish. Aetheris Classic always uses its own classical search profile.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Section("Opening book") {
+            SwitchRow("Use opening book", settings.openingBookEnabled) {
+                scope.launch { settingsRepo.update { s -> s.copy(openingBookEnabled = it) } }
+            }
+            SwitchRow("Variety between games", settings.bookVariety) {
+                scope.launch { settingsRepo.update { s -> s.copy(bookVariety = it) } }
+            }
+            Text(
+                "CC0 Lichess opening names by ECO code, indexed into an offline move tree.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Section("Audio & commentary") {
+            SwitchRow("Voice commentary", settings.commentaryEnabled) {
+                scope.launch { settingsRepo.update { s -> s.copy(commentaryEnabled = it) } }
+            }
+            LabeledSlider("Commentary volume", settings.commentaryVolume) {
+                scope.launch { settingsRepo.update { s -> s.copy(commentaryVolume = it) } }
+            }
+            SwitchRow("Move sounds", settings.moveSoundsEnabled) {
+                scope.launch { settingsRepo.update { s -> s.copy(moveSoundsEnabled = it) } }
+            }
+            LabeledSlider("Move sound volume", settings.moveSoundVolume) {
+                scope.launch { settingsRepo.update { s -> s.copy(moveSoundVolume = it) } }
+            }
+        }
+
+        Section("Storage & library") {
+            val bytes = libs.sumOf { it.bytes }
+            Text("Imported voice data: ${bytes / 1024 / 1024} MB across ${libs.count { it.installed }} commentators", fontSize = 12.sp)
+            Text("Saved games: ${games.size}", fontSize = 12.sp)
+            Text(
+                "Voice recordings are not bundled. Import legally obtained libraries from the Commentators tab.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Section("About") {
+            Text("KomaroChess · developed by Fred-Systems", fontSize = 12.sp)
+            Text("Version 1.0.0 · GPLv3", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Includes Aetheris Classic (GPLv3), Stockfish sf_19 (GPLv3), Lichess openings (CC0) and Lichess cburnett pieces (GPLv2+/CC BY-SA 3.0).",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 12.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun LabeledSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("$label: ${(value * 100).toInt()}%", fontSize = 12.sp)
+        Slider(value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth())
+    }
+}
