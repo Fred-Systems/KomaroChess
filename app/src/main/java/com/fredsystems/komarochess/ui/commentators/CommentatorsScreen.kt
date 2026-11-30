@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.fredsystems.komarochess.audio.CommentaryCoordinator
 import com.fredsystems.komarochess.audio.CommentatorCatalog
 import com.fredsystems.komarochess.audio.CommentatorLibraryRepository
+import com.fredsystems.komarochess.audio.ImportProgress
 import com.fredsystems.komarochess.data.AppSettings
 import com.fredsystems.komarochess.data.CommentaryMode
 import com.fredsystems.komarochess.data.SettingsRepository
@@ -58,23 +59,30 @@ fun CommentatorsScreen(
     val libraries by coordinator.libraries.collectAsState()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
+    var importState by remember { mutableStateOf<ImportUiState>(ImportUiState.Idle) }
     val libraryRepo = CommentatorLibraryRepository(coordinator.context)
 
-    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            status = "Importing…"
-            val count = withContext(Dispatchers.IO) { libraryRepo.importZip(uri) { status = it } }
-            coordinator.refreshLibraries()
-            status = "Imported $count files"
+    fun beginImport(source: com.fredsystems.komarochess.audio.LibrarySource) {
+        importState = ImportUiState.Running(
+            ImportProgress(phase = "Preparing", message = "Reading the selected library…")
+        )
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                libraryRepo.importLibrary(source) { progress ->
+                    importState = ImportUiState.Running(progress)
+                }
+            }
+            importState = ImportUiState.Done(result)
+            status = result.message
+            if (result.success) coordinator.refreshLibraries()
         }
     }
+
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) beginImport(libraryRepo.zipSource(uri))
+    }
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            status = "Importing…"
-            val count = withContext(Dispatchers.IO) { libraryRepo.importFolder(uri) { status = it } }
-            coordinator.refreshLibraries()
-            status = "Imported $count files"
-        }
+        if (uri != null) beginImport(libraryRepo.folderSource(uri))
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -93,7 +101,7 @@ fun CommentatorsScreen(
         Text("Voices", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(CommentatorCatalog.definitions, key = { it.id }) { def ->
@@ -153,19 +161,16 @@ fun CommentatorsScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+        Text("Import voice library", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Import voice libraries",
-            style = MaterialTheme.typography.titleSmall
-        )
-        Text(
-            "Recordings are not bundled. Import a legally obtained ZIP or folder containing per-commentator folders with meta.json and .ogg files.",
+            "Select the original Dmitlichess repository ZIP. All four commentators are detected automatically, even under app/ogg/. Alternatively select an extracted folder.",
             fontSize = 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed")) }) {
+            OutlinedButton(onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }) {
                 Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
-                Text(" ZIP", fontSize = 11.sp)
+                Text(" Import library (ZIP)", fontSize = 11.sp)
             }
             OutlinedButton(onClick = { folderLauncher.launch(null) }) {
                 Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
@@ -174,6 +179,8 @@ fun CommentatorsScreen(
         }
         if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
     }
+
+    ImportLibraryDialog(state = importState, onDismiss = { importState = ImportUiState.Idle })
 }
 
 @Composable

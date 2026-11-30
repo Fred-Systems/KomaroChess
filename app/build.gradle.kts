@@ -13,8 +13,8 @@ android {
         applicationId = "com.fredsystems.komarochess"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -98,4 +98,6 @@ dependencies {
     implementation("com.github.bhlangonijr:chesslib:1.3.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    compileOnly("org.json:json:20240303")
+    testImplementation("org.json:json:20240303")
 }

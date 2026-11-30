@@ -42,6 +42,7 @@ import com.fredsystems.komarochess.audio.Clip
 import com.fredsystems.komarochess.audio.ClipCategory
 import com.fredsystems.komarochess.audio.CommentaryCoordinator
 import com.fredsystems.komarochess.audio.CommentatorCatalog
+import com.fredsystems.komarochess.audio.SoundboardSearch
 import com.fredsystems.komarochess.data.ClipPreference
 import com.fredsystems.komarochess.data.LibraryRepository
 import kotlinx.coroutines.launch
@@ -62,23 +63,14 @@ fun SoundboardScreen(
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     val scope = rememberCoroutineScope()
 
-    val allClips = libraries.filter { it.installed }.flatMap { it.clips }
-    val filtered = allClips.filter { clip ->
-        val p = prefs[clip.prefKey]
-        val q = query.trim().lowercase()
-        (commentator == "all" || clip.commentatorId == commentator) &&
-            (category == null || clip.category == category) &&
-            (filter != LibraryFilter.FAVORITES || p?.favorite == true) &&
-            (q.isEmpty() || clip.label.lowercase().contains(q) || clip.key.lowercase().contains(q) ||
-                clip.category.label.lowercase().contains(q) ||
-                CommentatorCatalog.nameOf(clip.commentatorId).lowercase().contains(q))
-    }.let { list ->
-        when (filter) {
-            LibraryFilter.RECENT -> list.sortedByDescending { prefs[it.prefKey]?.lastPlayedAt ?: 0 }
-            LibraryFilter.POPULAR -> list.sortedByDescending { prefs[it.prefKey]?.playCount ?: 0 }
-            else -> list
-        }
-    }
+    val filtered = SoundboardSearch.filter(
+        libraries = libraries,
+        preferences = prefs,
+        query = query,
+        commentator = commentator,
+        category = category,
+        filter = filter.name
+    )
 
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
         OutlinedTextField(

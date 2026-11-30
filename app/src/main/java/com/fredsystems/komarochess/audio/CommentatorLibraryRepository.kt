@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipInputStream
 
 enum class ClipCategory(val label: String) {
@@ -36,10 +37,12 @@ data class Clip(
     val key: String,
     val fileName: String,
     val file: File,
-    val category: ClipCategory
+    val category: ClipCategory,
+    val phrase: String? = null
 ) {
     val prefKey: String get() = "$commentatorId|$key|$fileName"
     val label: String get() = key.replace('_', ' ').trim().ifEmpty { fileName }
+    val searchText: String get() = listOf(label, key, fileName, phrase.orEmpty(), category.label).joinToString(" ")
 }
 
 data class CommentatorLibrary(
@@ -51,6 +54,7 @@ data class CommentatorLibrary(
 ) {
     val count get() = clips.size
     val categories get() = clips.map { it.category }.distinct().sortedBy { it.ordinal }
+    val clipsByKey: Map<String, List<Clip>> = clips.groupBy { it.key }
 }
 
 object ClipCategorizer {
@@ -68,29 +72,87 @@ object ClipCategorizer {
     }
 }
 
+class ZipLibrarySource(private val context: Context, private val uri: Uri) : LibrarySource {
+    override val displayName: String = "ZIP archive"
+
+    override fun stream(visitor: (path: String, size: Long, data: java.io.InputStream) -> Unit) {
+        val raw = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open the selected ZIP")
+        ZipInputStream(raw).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) visitor(entry.name, entry.size, zip)
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+    }
+}
+
+class FolderLibrarySource(private val context: Context, private val uri: Uri) : LibrarySource {
+    override val displayName: String = "Folder"
+
+    override fun stream(visitor: (path: String, size: Long, data: java.io.InputStream) -> Unit) {
+        val root = DocumentFile.fromTreeUri(context, uri) ?: throw IOException("Cannot open the selected folder")
+        fun walk(doc: DocumentFile, prefix: String) {
+            if (doc.isDirectory) {
+                val next = if (prefix.isEmpty()) doc.name.orEmpty() else "$prefix/${doc.name.orEmpty()}"
+                doc.listFiles().forEach { walk(it, next) }
+            } else {
+                val name = doc.name ?: return
+                context.contentResolver.openInputStream(doc.uri)?.use { input ->
+                    visitor(if (prefix.isEmpty()) name else "$prefix/$name", doc.length(), input)
+                }
+            }
+        }
+        root.listFiles().forEach { walk(it, "") }
+    }
+}
+
 class CommentatorLibraryRepository(private val context: Context) {
     private val root = File(context.filesDir, "commentators").apply { mkdirs() }
 
     fun libraryDir(id: String) = File(root, id)
 
     fun scan(): List<CommentatorLibrary> {
-        val ids = (listOf("dmitri", "maurice", "yasser", "zugaddict") + root.listFiles()
+        val ids = (LibraryImportEngine.KNOWN_IDS + root.listFiles()
             ?.filter { it.isDirectory }?.map { it.name }.orEmpty()).distinct()
         return ids.map { id ->
             val dir = libraryDir(id)
-            val meta = File(dir, "meta.json")
             val clips = mutableListOf<Clip>()
             var bytes = 0L
-            if (meta.exists()) {
+            val index = File(dir, "index.json")
+            if (index.exists()) {
                 runCatching {
-                    val obj = JSONObject(meta.readText())
-                    val sounds = obj.optJSONObject("sounds") ?: JSONObject()
-                    sounds.keys().forEach { key ->
-                        val arr = sounds.optJSONArray(key) ?: return@forEach
-                        for (i in 0 until arr.length()) {
-                            val name = arr.optString(i)
-                            val file = File(dir, name)
-                            if (file.exists()) {
+                    val obj = JSONObject(index.readText())
+                    val arr = obj.optJSONArray("clips") ?: return@runCatching
+                    for (i in 0 until arr.length()) {
+                        val c = arr.optJSONObject(i) ?: continue
+                        val fileName = c.optString("file")
+                        val file = File(dir, fileName)
+                        if (fileName.isBlank() || !file.exists()) continue
+                        val key = c.optString("key")
+                        val category = runCatching { ClipCategory.valueOf(c.optString("category")) }
+                            .getOrDefault(ClipCategorizer.categorize(key))
+                        clips += Clip(
+                            id, key, fileName, file, category,
+                            phrase = c.optString("phrase").takeIf { it.isNotBlank() }
+                        )
+                        bytes += file.length()
+                    }
+                }
+            }
+            if (clips.isEmpty()) {
+                val meta = File(dir, "meta.json")
+                if (meta.exists()) {
+                    runCatching {
+                        val obj = JSONObject(meta.readText())
+                        val sounds = obj.optJSONObject("sounds") ?: JSONObject()
+                        sounds.keys().forEach { key ->
+                            val arr = sounds.optJSONArray(key) ?: return@forEach
+                            for (i in 0 until arr.length()) {
+                                val name = arr.optString(i)
+                                val file = File(dir, name)
+                                if (name.isBlank() || !file.exists()) return@forEach
                                 bytes += file.length()
                                 clips += Clip(id, key, name, file, ClipCategorizer.categorize(key))
                             }
@@ -98,17 +160,11 @@ class CommentatorLibraryRepository(private val context: Context) {
                     }
                 }
             }
-            if (dir.exists() && !meta.exists()) {
-                dir.listFiles()?.filter { it.extension == "ogg" }?.forEach {
-                    bytes += it.length()
-                    clips += Clip(id, it.nameWithoutExtension, it.name, it, ClipCategorizer.categorize(it.nameWithoutExtension))
-                }
-            }
             CommentatorLibrary(
                 id = id,
                 name = CommentatorCatalog.nameOf(id),
                 clips = clips.sortedBy { it.key },
-                installed = clips.isNotEmpty(),
+                installed = dir.exists() && clips.isNotEmpty(),
                 bytes = bytes
             )
         }
@@ -120,55 +176,31 @@ class CommentatorLibraryRepository(private val context: Context) {
         libraryDir(id).deleteRecursively()
     }
 
-    fun importZip(uri: Uri, onProgress: (String) -> Unit = {}): Int {
-        var count = 0
-        val buffer = ByteArray(64 * 1024)
-        context.contentResolver.openInputStream(uri)?.use { raw ->
-            ZipInputStream(raw).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    if (!entry.isDirectory) {
-                        val parts = entry.name.split('/').filter { it.isNotBlank() }
-                        if (parts.size >= 2 && (parts.last().endsWith(".ogg") || parts.last() == "meta.json")) {
-                            val safe = parts.map { File(it).name }
-                            val dir = libraryDir(safe[0])
-                            dir.mkdirs()
-                            val out = File(dir, safe.last())
-                            out.outputStream().use { o ->
-                                var n: Int
-                                while (zip.read(buffer).also { n = it } > 0) o.write(buffer, 0, n)
-                            }
-                            count++
-                            if (count % 100 == 0) onProgress("Imported $count files")
-                        }
-                    }
-                    zip.closeEntry()
-                    entry = zip.nextEntry
-                }
+    fun cleanupStaleImports() {
+        context.filesDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("commentators-staging-") || file.name.startsWith("commentators-backup-")) {
+                file.deleteRecursively()
             }
         }
-        return count
+    }
+
+    fun zipSource(uri: Uri) = ZipLibrarySource(context, uri)
+
+    fun folderSource(uri: Uri) = FolderLibrarySource(context, uri)
+
+    fun importLibrary(source: LibrarySource, onProgress: (ImportProgress) -> Unit = {}): ImportResult {
+        cleanupStaleImports()
+        val staging = File(context.filesDir, "commentators-staging-${System.currentTimeMillis()}")
+        return LibraryImportEngine.import(source, staging, root, onProgress)
+    }
+
+    fun importZip(uri: Uri, onProgress: (String) -> Unit = {}): Int {
+        val result = importLibrary(zipSource(uri)) { onProgress(it.message) }
+        return if (result.success) result.stats.sumOf { it.copied } else 0
     }
 
     fun importFolder(uri: Uri, onProgress: (String) -> Unit = {}): Int {
-        val rootDoc = DocumentFile.fromTreeUri(context, uri) ?: return 0
-        var count = 0
-        fun walk(doc: DocumentFile, id: String?) {
-            if (doc.isDirectory) {
-                val nextId = id ?: doc.name
-                doc.listFiles().forEach { walk(it, nextId) }
-            } else if ((doc.name?.endsWith(".ogg") == true || doc.name == "meta.json") && id != null) {
-                val dir = libraryDir(File(id).name)
-                dir.mkdirs()
-                val out = File(dir, File(doc.name ?: "clip.ogg").name)
-                context.contentResolver.openInputStream(doc.uri)?.use { input ->
-                    out.outputStream().use { input.copyTo(it) }
-                }
-                count++
-                if (count % 100 == 0) onProgress("Imported $count files")
-            }
-        }
-        rootDoc.listFiles().forEach { walk(it, null) }
-        return count
+        val result = importLibrary(folderSource(uri)) { onProgress(it.message) }
+        return if (result.success) result.stats.sumOf { it.copied } else 0
     }
 }

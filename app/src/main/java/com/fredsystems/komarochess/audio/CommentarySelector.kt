@@ -61,10 +61,9 @@ class CommentarySelector(
 
     fun choose(library: CommentatorLibrary, ctx: MoveContext, recentKeys: List<String>): Clip? {
         if (library.clips.isEmpty()) return null
-        val byKey = library.clips.groupBy { it.key }
         val weighted = mutableListOf<Pair<Clip, Float>>()
         candidateKeys(ctx).forEach { (key, base) ->
-            byKey[key].orEmpty().forEach { clip ->
+            library.clipsByKey[key].orEmpty().forEach { clip ->
                 val pref = preferences[clip.prefKey]
                 var weight = base
                 when (pref?.rating) {

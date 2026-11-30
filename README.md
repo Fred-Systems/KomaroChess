@@ -36,11 +36,13 @@ The source project [dmitlichess](https://github.com/vincentsimard/dmitlichess) i
 
 Bundling those recordings in a redistributed APK would therefore not be legally defensible. KomaroChess consequently ships **no voice recordings**. The complete audio subsystem is implemented and works as soon as a legally obtained library is imported:
 
-1. Open **Voices → Import voice libraries**.
-2. Import a ZIP or folder laid out as `<commentator-id>/meta.json` plus `<commentator-id>/*.ogg`, matching the Dmitlichess `meta.json` format (`{"name": ..., "icon": ..., "sounds": {"<key>": ["file.ogg", ...]}}`).
-3. The library is indexed locally, works fully offline, and can be searched, rated, starred and used for gameplay commentary.
+1. Open **Voices → Import library (ZIP)**.
+2. Download the repository ZIP from https://github.com/vincentsimard/dmitlichess and select it with the Android file picker. No extraction, renaming or reorganization is needed — the importer finds the four commentator folders at any nesting depth (including `dmitlichess-master/app/ogg/<id>/`). An extracted folder can also be selected with the **Folder** button.
+3. The import screen shows per-commentator progress, successful/missing/invalid counts and final storage usage. Files are staged and validated before the existing library is replaced; re-importing reuses identical recordings.
 
-If you hold written redistribution permission, you may add the authorized files to a distribution ZIP and point users at it. See [docs/COMMENTATOR_LIBRARIES.md](docs/COMMENTATOR_LIBRARIES.md).
+Verified against the original archive: **8,772 indexed recordings** — Dmitri Komarov 2,040 · Maurice Ashley 2,308 · Yasser Seirawan 2,000 · John Chernoff 2,424. Yasser's folder also contains 22 `.ogg` files that are not referenced by `meta.json`; they are reported as unreferenced and skipped (~207 MB indexed, ~216 MB including extras).
+
+The library stays on the device, works offline, and is available immediately to the Soundboard, Favorites and gameplay commentary. See [docs/COMMENTATOR_LIBRARIES.md](docs/COMMENTATOR_LIBRARIES.md).
 
 ## Build
 
@@ -82,7 +84,7 @@ app/src/main/java/com/fredsystems/komarochess/
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs JVM tests covering chess rules (castling, en passant, promotion, checkmate, SAN generation), commentary selection (ratings, repetition, modes, levels) and opening-book path selection. No device tests are included because no emulator/system image is available in the build environment; on-device verification on the DuoQin F21 Pro is recommended before publication to your own users.
+`./gradlew testDebugUnitTest` runs 32 JVM tests covering chess rules (castling, en passant, promotion, checkmate, SAN generation), commentary selection, opening-book paths, soundboard search and the library importer (original/nested ZIP layouts, missing folders, malformed metadata, missing and invalid audio, duplicate imports, corrupt archives, commentator association and metadata preservation). The importer was additionally validated against a locally generated ZIP of the real Dmitlichess repository: 8,772 indexed clips across all four commentators, 0 missing, 0 invalid, 22 unreferenced extras. No device tests are included because no emulator/system image is available; on-device verification on the DuoQin F21 Pro is still recommended.
 
 ## Licenses and attribution
 
