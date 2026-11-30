@@ -50,7 +50,6 @@ class GameViewModel(
     val engineError = mutableStateOf<String?>(null)
     val promotionRequest = mutableStateOf<Pair<Int, Int>?>(null)
     val lastBookMove = mutableStateOf(false)
-    val status = mutableStateOf("White to move")
     val evaluation = mutableIntStateOf(0)
     val gameResult = mutableStateOf<String?>(null)
     val moveNumber = mutableIntStateOf(0)
@@ -369,7 +368,6 @@ class GameViewModel(
             b.isKingAttacked() -> "Check!"
             else -> "${if (b.sideToMove == Side.WHITE) "White" else "Black"} to move"
         }
-        status.value = text
         return BoardState(
             pieces = map,
             sideToMove = if (b.sideToMove == Side.WHITE) PieceColor.WHITE else PieceColor.BLACK,

@@ -118,7 +118,7 @@ fun PlayScreen(
 
         Spacer(Modifier.height(8.dp))
         Text(
-            text = vm.status.value,
+            text = state.statusText,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center

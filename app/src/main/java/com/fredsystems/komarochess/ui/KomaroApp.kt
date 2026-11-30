@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
@@ -101,6 +103,7 @@ fun KomaroApp() {
         var destination by remember { mutableStateOf(Destination.PLAY) }
         var soundboardFilter by remember { mutableStateOf<String?>(null) }
         var dialog by remember { mutableStateOf<DialogKind?>(null) }
+        val crashClipboard = LocalClipboardManager.current
 
         Scaffold(
             bottomBar = {
@@ -231,6 +234,11 @@ fun KomaroApp() {
                 title = { Text("Previous crash report") },
                 text = { Text(report, fontSize = 10.sp) },
                 confirmButton = {
+                    TextButton(onClick = {
+                        crashClipboard.setText(AnnotatedString(report))
+                    }) { Text("Copy") }
+                },
+                dismissButton = {
                     TextButton(onClick = {
                         runCatching { File(app.filesDir, "crash-report.txt").delete() }
                         lastCrash = null
