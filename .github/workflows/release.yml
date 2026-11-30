@@ -55,7 +55,13 @@ jobs:
           KOMARO_KEYSTORE_PASSWORD: ${{ secrets.KOMARO_KEYSTORE_PASSWORD }}
           KOMARO_KEY_ALIAS: ${{ secrets.KOMARO_KEY_ALIAS }}
           KOMARO_KEY_PASSWORD: ${{ secrets.KOMARO_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon; then exit 0; fi
+            echo "Packaging attempt $attempt failed, retrying…"
+            sleep 10
+          done
+          exit 1
 
       - name: Verify APK signature
         shell: bash
