@@ -44,6 +44,12 @@ Verified against the original archive: **8,772 indexed recordings** — Dmitri K
 
 The library stays on the device, works offline, and is available immediately to the Soundboard, Favorites and gameplay commentary. See [docs/COMMENTATOR_LIBRARIES.md](docs/COMMENTATOR_LIBRARIES.md).
 
+## Updates
+
+**Settings → Updates → Check for updates** queries the GitHub releases API. If a newer release with an APK exists, KomaroChess offers **Download & install**: the APK is downloaded to the app's private `updates/` folder and the Android installer is opened immediately. Android may ask once for "install unknown apps" permission; this cannot be bypassed. Normal gameplay remains fully offline and never requires the network.
+
+If the app ever fails to start, a stack trace is written to `filesDir/crash-report.txt` (`/data/data/com.fredsystems.komarochess/files/crash-report.txt`) so it can be reported without logcat.
+
 ## Build
 
 Requirements: Android Studio / Android SDK 35, NDK is **not** required for the app build (native libraries are prebuilt from upstream sources), JDK 17+.

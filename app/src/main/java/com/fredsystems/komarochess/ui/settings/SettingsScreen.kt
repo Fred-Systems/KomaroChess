@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -28,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredsystems.komarochess.audio.CommentaryCoordinator
@@ -38,7 +42,13 @@ import com.fredsystems.komarochess.data.LibraryRepository
 import com.fredsystems.komarochess.data.SettingsRepository
 import com.fredsystems.komarochess.data.ThemeMode
 import com.fredsystems.komarochess.engine.StockfishLevel
+import com.fredsystems.komarochess.updater.ReleaseInfo
+import com.fredsystems.komarochess.updater.UpdateChecker
+import com.fredsystems.komarochess.updater.UpdateInstaller
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun SettingsScreen(
@@ -54,6 +64,63 @@ fun SettingsScreen(
     val scroll = rememberScrollState()
     var boardMenu by remember { mutableStateOf(false) }
     var pieceMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var checking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("") }
+    var availableUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+
+    fun checkForUpdate() {
+        checking = true
+        updateStatus = "Checking GitHub for a newer release…"
+        availableUpdate = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { UpdateChecker.fetchLatest() }
+            }
+            checking = false
+            result.onSuccess { release ->
+                if (UpdateChecker.isNewer(com.fredsystems.komarochess.BuildConfig.VERSION_NAME, release.version) &&
+                    release.apkUrl != null
+                ) {
+                    availableUpdate = release
+                    updateStatus = "Update available: ${release.version}"
+                } else {
+                    updateStatus = "You are up to date (${com.fredsystems.komarochess.BuildConfig.VERSION_NAME})."
+                }
+            }.onFailure { error ->
+                updateStatus = "Could not check for updates: ${error.message ?: "no network"}"
+            }
+        }
+    }
+
+    fun downloadAndInstall(release: ReleaseInfo) {
+        val url = release.apkUrl ?: return
+        availableUpdate = null
+        downloading = true
+        downloadProgress = 0f
+        updateStatus = "Downloading ${release.version}…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val target = File(context.filesDir, "updates/KomaroChess-${release.version}.apk")
+                    UpdateInstaller.download(url, target) { progress ->
+                        scope.launch(Dispatchers.Main) { downloadProgress = progress }
+                    }
+                    target
+                }
+            }
+            downloading = false
+            result.onSuccess { apk ->
+                updateStatus = "Installer opening…"
+                runCatching { context.startActivity(UpdateInstaller.installIntent(context, apk)) }
+                    .onFailure { updateStatus = "Could not open installer: ${it.message}" }
+            }.onFailure { error ->
+                updateStatus = "Download failed: ${error.message ?: "unknown error"}"
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -169,9 +236,29 @@ fun SettingsScreen(
             )
         }
 
+        Section("Updates") {
+            OutlinedButton(onClick = { checkForUpdate() }, enabled = !checking && !downloading) {
+                Text(if (checking) "Checking…" else "Check for updates", fontSize = 12.sp)
+            }
+            if (updateStatus.isNotBlank()) {
+                Text(updateStatus, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (downloading) {
+                LinearProgressIndicator(
+                    progress = { downloadProgress },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                )
+            }
+            Text(
+                "Update checking and installation use GitHub releases; normal gameplay stays fully offline.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Section("About") {
             Text("KomaroChess · developed by Fred-Systems", fontSize = 12.sp)
-            Text("Version 1.0.0 · GPLv3", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Version ${com.fredsystems.komarochess.BuildConfig.VERSION_NAME} · GPLv3", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 "Includes Aetheris Classic (GPLv3), Stockfish sf_19 (GPLv3), Lichess openings (CC0) and Lichess cburnett pieces (GPLv2+/CC BY-SA 3.0).",
                 fontSize = 10.sp,
@@ -179,6 +266,26 @@ fun SettingsScreen(
             )
         }
         Spacer(Modifier.height(20.dp))
+    }
+
+    availableUpdate?.let { release ->
+        AlertDialog(
+            onDismissRequest = { availableUpdate = null },
+            title = { Text("Update available") },
+            text = {
+                Column {
+                    Text("KomaroChess ${release.version} is available (you have ${com.fredsystems.komarochess.BuildConfig.VERSION_NAME}).", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(release.notes.take(600), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { downloadAndInstall(release) }) { Text("Download & install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { availableUpdate = null }) { Text("Later") }
+            }
+        )
     }
 }
 

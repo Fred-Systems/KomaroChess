@@ -70,8 +70,15 @@ abstract class KomaroDatabase : RoomDatabase() {
     companion object {
         @Volatile private var INSTANCE: KomaroDatabase? = null
         fun get(context: Context): KomaroDatabase = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: Room.databaseBuilder(context.applicationContext, KomaroDatabase::class.java, "komaro.db")
-                .build().also { INSTANCE = it }
+            INSTANCE ?: runCatching {
+                Room.databaseBuilder(context.applicationContext, KomaroDatabase::class.java, "komaro.db")
+                    .fallbackToDestructiveMigration()
+                    .build()
+            }.getOrElse {
+                Room.inMemoryDatabaseBuilder(context.applicationContext, KomaroDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
+            }.also { INSTANCE = it }
         }
     }
 }

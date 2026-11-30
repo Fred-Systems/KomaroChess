@@ -63,6 +63,7 @@ class GameViewModel(
     private var lastSettingsEngine = "aetheris_classic"
 
     init {
+        runCatching { AetherisEngine.initializeBlocking(getApplication()) }
         viewModelScope.launch {
             settingsRepo.settings.collect { s ->
                 val changed = s.selectedEngine != lastSettingsEngine
@@ -72,11 +73,9 @@ class GameViewModel(
                     stopEngine()
                     maybeEngineMove()
                 }
-                refreshEvaluation()
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
-            AetherisEngine.initialize(getApplication())
             book = runCatching { OpeningBook(getApplication()) }.getOrNull()
         }
     }
