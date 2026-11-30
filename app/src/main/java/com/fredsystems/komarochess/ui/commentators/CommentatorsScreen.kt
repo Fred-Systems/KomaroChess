@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +46,7 @@ import com.fredsystems.komarochess.audio.ImportProgress
 import com.fredsystems.komarochess.data.AppSettings
 import com.fredsystems.komarochess.data.CommentaryMode
 import com.fredsystems.komarochess.data.SettingsRepository
+import com.fredsystems.komarochess.ui.theme.CommentatorAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,7 +118,7 @@ fun CommentatorsScreen(
                 ) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(def.name)
+                            CommentatorAvatar(def.id, 44.dp)
                             Spacer(Modifier.size(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(def.name, style = MaterialTheme.typography.titleSmall)
@@ -137,6 +139,7 @@ fun CommentatorsScreen(
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(def.blurb, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(def.bio, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             if (lib?.installed == true) "${lib.count} recordings · ${lib.bytes / 1024 / 1024} MB · offline"
                             else "Library not imported",
@@ -152,6 +155,10 @@ fun CommentatorsScreen(
                                 if (selected) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
                                 Text("Use", fontSize = 11.sp)
                             }
+                            TextButton(
+                                onClick = { lib?.clips?.firstOrNull()?.let { coordinator.play(it) } },
+                                enabled = lib?.installed == true
+                            ) { Text("Preview", fontSize = 11.sp) }
                             IconButton(onClick = { onOpenSoundboard(def.id) }, enabled = lib?.installed == true) {
                                 Icon(Icons.Filled.PlayArrow, "Soundboard")
                             }
@@ -181,19 +188,4 @@ fun CommentatorsScreen(
     }
 
     ImportLibraryDialog(state = importState, onDismiss = { importState = ImportUiState.Idle })
-}
-
-@Composable
-private fun Avatar(name: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            name.split(' ').map { it.first() }.take(2).joinToString(""),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    }
 }

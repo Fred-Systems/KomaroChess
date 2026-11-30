@@ -19,15 +19,28 @@ data class CommentatorDefinition(
     val id: String,
     val name: String,
     val title: String,
-    val blurb: String
+    val blurb: String,
+    val bio: String
 )
 
 object CommentatorCatalog {
     val definitions = listOf(
-        CommentatorDefinition("dmitri", "Dmitri Komarov", "Grandmaster", "The legendary voice of Lichess commentary."),
-        CommentatorDefinition("maurice", "Maurice Ashley", "Grandmaster", "Energetic commentary from the chess world stage."),
-        CommentatorDefinition("yasser", "Yasser Seirawan", "Grandmaster", "Thoughtful, witty and deeply instructive."),
-        CommentatorDefinition("zugaddict", "John Chernoff", "National Master", "ZugAddict's enthusiastic streams.")
+        CommentatorDefinition(
+            "dmitri", "Dmitri Komarov", "Grandmaster", "The legendary voice of Lichess commentary.",
+            "A Bulgarian grandmaster and trainer whose warm, rapid-fire commentary made him a favourite of online chess audiences. His quick reactions and dry humour define the classic Komarov calling style."
+        ),
+        CommentatorDefinition(
+            "maurice", "Maurice Ashley", "Grandmaster", "Energetic commentary from the chess world stage.",
+            "The first Black player to earn the grandmaster title, Maurice brings decades of tournament and broadcasting experience. Expect energetic, articulate explanations and genuine excitement at decisive moments."
+        ),
+        CommentatorDefinition(
+            "yasser", "Yasser Seirawan", "Grandmaster", "Thoughtful, witty and deeply instructive.",
+            "A four-time US champion known for thoughtful, witty and deeply instructive commentary. Yasser explains plans and ideas rather than just moves, making him ideal for learning while you play."
+        ),
+        CommentatorDefinition(
+            "zugaddict", "John Chernoff", "National Master", "ZugAddict's enthusiastic streams.",
+            "A national master and streamer whose uninhibited reactions became a beloved part of online chess culture. His clips add spontaneous, humorous energy to any game."
+        )
     )
     fun nameOf(id: String) = definitions.firstOrNull { it.id == id }?.name ?: id.replaceFirstChar { it.uppercase() }
 }

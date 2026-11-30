@@ -106,7 +106,7 @@ fun PlayScreen(
         Spacer(Modifier.height(6.dp))
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val size = minOf(maxWidth - 4.dp, 460.dp)
+            val size = maxOf(200.dp, minOf(maxWidth - 8.dp, 460.dp))
             ChessBoard(
                 board = state,
                 onSquareClick = { vm.onSquareClick(it) },

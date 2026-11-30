@@ -66,16 +66,16 @@ jobs:
 
       - name: Rename artifact
         shell: bash
-        run: cp app/build/outputs/apk/release/app-release.apk KomaroChess-v1.1.1.apk
+        run: cp app/build/outputs/apk/release/app-release.apk KomaroChess-v1.1.2.apk
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: KomaroChess-v1.1.1.apk
+          files: KomaroChess-v1.1.2.apk
           generate_release_notes: true
           body: |
-            KomaroChess v1.1.1 — signed release APK.
+            KomaroChess v1.1.2 — signed release APK.
 
             Includes Aetheris Classic, bundled Stockfish sf_19, CC0 Lichess opening book, multi-commentator soundboard framework, automatic one-tap import of the original Dmitlichess ZIP (8,772 indexed clips) and Material 3 UI.
 

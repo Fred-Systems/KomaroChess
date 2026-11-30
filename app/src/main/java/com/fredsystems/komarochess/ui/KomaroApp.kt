@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +51,7 @@ import com.fredsystems.komarochess.ui.settings.SettingsScreen
 import com.fredsystems.komarochess.ui.soundboard.SoundboardScreen
 import com.fredsystems.komarochess.ui.theme.KomaroTheme
 import com.fredsystems.komarochess.viewmodel.GameViewModel
+import java.io.File
 
 private enum class Destination(val label: String) { PLAY("Play"), SOUNDBOARD("Soundboard"), FAVORITES("Favorites"), COMMENTATORS("Voices"), SETTINGS("Settings") }
 
@@ -65,6 +68,12 @@ fun KomaroApp() {
 
     var settingsSnapshot by remember { mutableStateOf(settings) }
     settingsSnapshot = settings
+    var showSplash by remember { mutableStateOf(true) }
+    var lastCrash by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val report = File(app.filesDir, "crash-report.txt")
+        if (report.exists()) lastCrash = runCatching { report.readText().take(3000) }.getOrNull()
+    }
 
     val vm: GameViewModel = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -215,6 +224,22 @@ fun KomaroApp() {
             )
             null -> Unit
         }
+
+        lastCrash?.let { report ->
+            AlertDialog(
+                onDismissRequest = { lastCrash = null },
+                title = { Text("Previous crash report") },
+                text = { Text(report, fontSize = 10.sp) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        runCatching { File(app.filesDir, "crash-report.txt").delete() }
+                        lastCrash = null
+                    }) { Text("Dismiss") }
+                }
+            )
+        }
+
+        if (showSplash) SplashScreen(onFinish = { showSplash = false })
     }
 }
 

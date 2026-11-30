@@ -48,7 +48,9 @@ The library stays on the device, works offline, and is available immediately to 
 
 **Settings → Updates → Check for updates** queries the GitHub releases API. If a newer release with an APK exists, KomaroChess offers **Download & install**: the APK is downloaded to the app's private `updates/` folder and the Android installer is opened immediately. Android may ask once for "install unknown apps" permission; this cannot be bypassed. Normal gameplay remains fully offline and never requires the network.
 
-If the app ever fails to start, a stack trace is written to `filesDir/crash-report.txt` (`/data/data/com.fredsystems.komarochess/files/crash-report.txt`) so it can be reported without logcat.
+If the app ever fails to start, a stack trace is written to `filesDir/crash-report.txt` and shown in a dedicated error screen (and again on the next launch) so it can be reported without logcat.
+
+The app has an original adaptive launcher icon and a short animated splash screen featuring stylized commentator avatars. **Voices** shows each commentator with an avatar, short biography, enable switch, Preview, Use and Soundboard controls. The avatars are original monogram artwork, not photographs of the commentators.
 
 ## Build
 
