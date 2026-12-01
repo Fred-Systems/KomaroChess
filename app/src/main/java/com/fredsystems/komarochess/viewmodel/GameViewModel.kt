@@ -25,6 +25,8 @@ import com.fredsystems.komarochess.engine.AetherisEngine
 import com.fredsystems.komarochess.engine.StockfishEngine
 import com.fredsystems.komarochess.engine.StockfishLevel
 import com.fredsystems.komarochess.engine.Personalities
+import com.fredsystems.komarochess.engine.MatchConfig
+import com.fredsystems.komarochess.engine.MatchSideConfig
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Side
@@ -42,7 +44,8 @@ class GameViewModel(
     val settingsRepo: SettingsRepository,
     val libraryRepo: LibraryRepository,
     private val onMoveEvent: (MoveContext) -> Unit,
-    private val onSound: (String) -> Unit
+    private val onSound: (String) -> Unit,
+    private val isCommentaryPlaying: () -> Boolean = { false }
 ) : AndroidViewModel(app) {
     private var board = Board()
     private val positions = mutableListOf(board.fen)
@@ -64,6 +67,10 @@ class GameViewModel(
     val loadedCommentary = mutableStateOf<List<CommentaryLogEntry>>(emptyList())
     val analysisLines = mutableStateOf<List<String>>(emptyList())
     val analysisArrows = mutableStateOf<List<BoardArrow>>(emptyList())
+    val matchConfig = mutableStateOf<MatchConfig?>(null)
+    val analysisMode = mutableStateOf(false)
+    val analysisBranches = mutableStateListOf<String>()
+    private val mainLine = mutableListOf<String>()
 
     private var generation = 0
     private var searchJob: Job? = null
@@ -115,7 +122,8 @@ class GameViewModel(
     }
 
     fun onSquareClick(index: Int) {
-        if (boardState.value.gameOver || historyIndex.intValue != moveList.size) return
+        if (matchConfig.value != null) return
+        if (boardState.value.gameOver || (historyIndex.intValue != moveList.size && !analysisMode.value)) return
         val selected = boardState.value.selectedSquare
         if (selected == null) {
             val piece = board.getPiece(Square.values()[index])
@@ -187,6 +195,10 @@ class GameViewModel(
         val isPromotion = move.promotion != Piece.NONE
         if (!board.doMove(move)) return
 
+        if (analysisMode.value && moveList.size > historyIndex.intValue) {
+            val discarded = moveList.drop(historyIndex.intValue)
+            analysisBranches.add("${historyIndex.intValue}|${discarded.joinToString(" ")}")
+        }
         while (moveList.size > historyIndex.intValue) {
             moveList.removeAt(moveList.lastIndex)
             sanList.removeAt(sanList.lastIndex)
@@ -271,10 +283,31 @@ class GameViewModel(
     fun goForward() = goTo(historyIndex.intValue + 1)
 
     private fun maybeEngineMove() {
-        val s = settings.value
         if (boardState.value.gameOver || historyIndex.intValue != moveList.size) return
+        val match = matchConfig.value
+        if (match != null) {
+            viewModelScope.launch {
+                val deadline = System.currentTimeMillis() + 20_000L
+                while (isCommentaryPlaying() && System.currentTimeMillis() < deadline) {
+                    kotlinx.coroutines.delay(120)
+                }
+                if (matchConfig.value != null && !boardState.value.gameOver) startEngineSearch()
+            }
+            return
+        }
+        val s = settings.value
         val engineSide = if (s.playerColor == "white") Side.BLACK else Side.WHITE
         if (board.sideToMove == engineSide) startEngineSearch()
+    }
+
+    fun startMatch(config: MatchConfig) {
+        matchConfig.value = config
+        newGame("white")
+    }
+
+    fun stopMatch() {
+        matchConfig.value = null
+        stopEngine()
     }
 
     fun forceEngineMove() = startEngineSearch()
@@ -303,10 +336,19 @@ class GameViewModel(
                 }
                 lastBookMove.value = uci != null
                 if (uci == null) {
-                    val persona = Personalities.byId(s.personalityId)
-                    uci = if (s.selectedEngine == "stockfish") {
-                        val level = if (persona.stockfishLevel > 0) persona.stockfishLevel else s.stockfishLevel
-                        stockfish.bestMove(fen, StockfishLevel.of(level))
+                    val match = matchConfig.value
+                    val side: MatchSideConfig? = when {
+                        match != null && board.sideToMove == Side.WHITE -> match.white
+                        match != null && board.sideToMove == Side.BLACK -> match.black
+                        else -> null
+                    }
+                    val personaId = side?.personalityId ?: s.personalityId
+                    val engineId = side?.engine ?: s.selectedEngine
+                    val level = side?.level ?: s.stockfishLevel
+                    val persona = Personalities.byId(personaId)
+                    uci = if (engineId == "stockfish") {
+                        val sfLevel = if (persona.stockfishLevel > 0) persona.stockfishLevel else level
+                        stockfish.bestMove(fen, StockfishLevel.of(sfLevel))
                     } else {
                         AetherisEngine.bestMove(fen, 6, 900, persona.params)
                     }
@@ -403,7 +445,12 @@ class GameViewModel(
     fun analyze() {
         viewModelScope.launch(Dispatchers.IO) {
             val raw = AetherisEngine.analysis(board.fen, 8, 1500, 3)
-            val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() && it.contains('|') }.take(3).toList()
+            val lines = raw.lineSequence().map { line ->
+                val pv = line.substringBefore('|').trim()
+                val cp = line.substringAfter('|').trim().toIntOrNull()
+                val san = pvToSan(pv)
+                "$pv|${formatCp(cp)}|$san"
+            }.filter { it.substringBefore('|').isNotBlank() }.take(3).toList()
             val arrows = lines.mapNotNull { line ->
                 val uci = line.substringBefore('|').trim().split(' ').firstOrNull()
                 if (uci != null && uci.length >= 4) {
@@ -417,6 +464,32 @@ class GameViewModel(
                 analysisArrows.value = arrows
             }
         }
+    }
+
+    private fun formatCp(cp: Int?): String {
+        if (cp == null) return ""
+        val pawns = cp / 100.0
+        return if (pawns >= 0) "+${"%.1f".format(pawns)}" else "%.1f".format(pawns)
+    }
+
+    private fun pvToSan(pv: String): String {
+        val temp = Board()
+        temp.loadFromFen(board.fen)
+        return pv.split(' ').mapNotNull { uci ->
+            if (uci.length < 4) return@mapNotNull null
+            val from = com.github.bhlangonijr.chesslib.Square.valueOf(uci.substring(0, 2).uppercase())
+            val to = com.github.bhlangonijr.chesslib.Square.valueOf(uci.substring(2, 4).uppercase())
+            val promo = if (uci.length > 4) when (uci[4].lowercaseChar()) {
+                'q' -> Piece.WHITE_QUEEN; 'r' -> Piece.WHITE_ROOK
+                'b' -> Piece.WHITE_BISHOP; else -> Piece.WHITE_KNIGHT
+            }.let { if (temp.sideToMove == Side.BLACK) pieceOfBlack(it) else it } else Piece.NONE
+            val move = temp.legalMoves().firstOrNull {
+                it.from == from && it.to == to && it.promotion == promo
+            } ?: return@mapNotNull null
+            val san = SanGenerator.generate(temp, move)
+            if (!temp.doMove(move)) return@mapNotNull null
+            san
+        }.joinToString(" ")
     }
 
     fun playUci(uci: String) {
@@ -458,6 +531,34 @@ class GameViewModel(
     }
 
     fun navigateTo(ply: Int, playCommentary: Boolean = true) = goTo(ply, playCommentary)
+
+    fun enterAnalysis() {
+        stopEngine()
+        stopMatch()
+        mainLine.clear()
+        mainLine.addAll(moveList)
+        analysisBranches.clear()
+        analysisMode.value = true
+    }
+
+    fun exitAnalysis() {
+        analysisMode.value = false
+        loadGameFrom(mainLine.joinToString(" "))
+    }
+
+    fun saveAnalysis() {
+        val data = org.json.JSONObject().apply {
+            put("mainLine", mainLine.joinToString(" "))
+            put("current", moveList.joinToString(" "))
+            val arr = org.json.JSONArray()
+            analysisBranches.forEach { arr.put(it) }
+            put("branches", arr)
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = java.io.File(getApplication<android.app.Application>().filesDir, "analysis").apply { mkdirs() }
+            java.io.File(dir, "analysis-${System.currentTimeMillis()}.json").writeText(data.toString())
+        }
+    }
 
     fun setSessionLog(entries: List<CommentaryLogEntry>) { sessionLog.value = entries }
 

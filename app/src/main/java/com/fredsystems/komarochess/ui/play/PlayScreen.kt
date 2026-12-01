@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.FirstPage
 import androidx.compose.material.icons.filled.LastPage
 import androidx.compose.material.icons.filled.NavigateBefore
@@ -80,7 +81,12 @@ fun PlayScreen(
     onLog: () -> Unit,
     onSave: () -> Unit,
     onLoad: () -> Unit,
-    onPersona: () -> Unit
+    onPersona: () -> Unit,
+    onToggleBook: () -> Unit,
+    onMatch: () -> Unit,
+    onAnalysis: () -> Unit,
+    onMainLine: () -> Unit,
+    onSaveAnalysis: () -> Unit
 ) {
     val state = vm.boardState.value
     val scroll = rememberScrollState()
@@ -124,6 +130,12 @@ fun PlayScreen(
                     label = { Text(if (commentary.text == "Speaking") "On" else "Off", fontSize = 11.sp) },
                     modifier = Modifier.height(30.dp)
                 )
+                AssistChip(
+                    onClick = onToggleBook,
+                    leadingIcon = { Icon(Icons.Filled.Book, null, Modifier.size(14.dp)) },
+                    label = { Text(if (settings.openingBookEnabled) "Book" else "No book", fontSize = 11.sp) },
+                    modifier = Modifier.height(30.dp)
+                )
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -131,13 +143,14 @@ fun PlayScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
             val size = maxOf(200.dp, minOf(maxWidth - (if (showEval) 54.dp else 8.dp), 460.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (showEval) EvaluationBar(vm.evaluation.intValue, size)
+                if (showEval) EvaluationBar(vm.evaluation.intValue, state.sideToMove, size)
                 ChessBoard(
                     board = state,
                     onSquareClick = { vm.onSquareClick(it) },
                     modifier = Modifier.width(size).height(size),
                     pieceSet = settings.pieceSet,
                     boardTheme = BoardThemes.byId(settings.boardTheme),
+                    flipped = settings.flipped,
                     arrows = vm.analysisArrows.value
                 )
             }
@@ -177,11 +190,14 @@ fun PlayScreen(
                 Column(Modifier.padding(8.dp)) {
                     if (vm.analysisLines.value.isEmpty()) Text("Analysing…", fontSize = 11.sp)
                     vm.analysisLines.value.forEach { line ->
-                        val pv = line.substringBefore('|').trim()
-                        val score = line.substringAfter('|').trim()
+                        val parts = line.split('|')
+                        val score = parts.getOrNull(1).orEmpty()
+                        val san = parts.getOrNull(2).orEmpty()
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("$score  $pv", Modifier.weight(1f), fontSize = 10.sp, maxLines = 2)
-                            TextButton(onClick = { pv.split(' ').firstOrNull()?.let { vm.playUci(it) } }) {
+                            Text("$score  $san", Modifier.weight(1f), fontSize = 10.sp, maxLines = 2)
+                            TextButton(onClick = {
+                                parts.getOrNull(0).orEmpty().split(' ').firstOrNull()?.let { vm.playUci(it) }
+                            }) {
                                 Text("Play", fontSize = 10.sp)
                             }
                         }
@@ -272,6 +288,33 @@ fun PlayScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
+        FilledTonalButton(onClick = onMatch, modifier = Modifier.fillMaxWidth(),
+            contentPadding = ButtonDefaults.TextButtonContentPadding) {
+            Icon(Icons.Filled.SportsEsports, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (vm.matchConfig.value != null) "Match running — configure / stop" else "Set up engine match", fontSize = 12.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = onAnalysis, modifier = Modifier.weight(1f),
+                contentPadding = ButtonDefaults.TextButtonContentPadding) {
+                Text(if (vm.analysisMode.value) "Leave analysis" else "Analyze", fontSize = 12.sp)
+            }
+            FilledTonalButton(onClick = onMainLine, modifier = Modifier.weight(1f),
+                enabled = vm.analysisMode.value,
+                contentPadding = ButtonDefaults.TextButtonContentPadding) {
+                Text("Main line", fontSize = 12.sp)
+            }
+            FilledTonalButton(onClick = onSaveAnalysis, modifier = Modifier.weight(1f),
+                enabled = vm.analysisMode.value,
+                contentPadding = ButtonDefaults.TextButtonContentPadding) {
+                Text("Save", fontSize = 12.sp)
+            }
+        }
+        if (vm.analysisMode.value && vm.analysisBranches.isNotEmpty()) {
+            Text("Branches: ${vm.analysisBranches.joinToString("; ")}", fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(6.dp))
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
         ) {
@@ -299,13 +342,12 @@ fun PlayScreen(
 }
 
 @Composable
-private fun EvaluationBar(score: Int, height: androidx.compose.ui.unit.Dp) {
-    val whiteShare = (1f / (1f + Math.exp(-score.coerceIn(-800, 800) / 300.0))).toFloat()
-    Column(
-        Modifier.width(12.dp).height(height).background(MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Box(Modifier.fillMaxWidth().height(height * whiteShare).background(Color(0xFFF2EEE8)))
+private fun EvaluationBar(score: Int, side: com.fredsystems.komarochess.chess.PieceColor, height: androidx.compose.ui.unit.Dp) {
+    val whiteScore = if (side == com.fredsystems.komarochess.chess.PieceColor.BLACK) -score else score
+    val whiteShare = (1f / (1f + Math.exp(-whiteScore.coerceIn(-800, 800) / 300.0))).toFloat()
+    Column(Modifier.width(12.dp).height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Box(Modifier.fillMaxWidth().height(height * (1f - whiteShare)).background(Color(0xFF1A1626)))
+        Box(Modifier.fillMaxWidth().height(height * whiteShare).background(Color(0xFFF2EEE8)))
     }
 }
 

@@ -3,7 +3,10 @@ package com.fredsystems.komarochess.ui.commentators
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +23,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,17 +41,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredsystems.komarochess.audio.CommentaryCoordinator
 import com.fredsystems.komarochess.audio.CommentatorCatalog
 import com.fredsystems.komarochess.audio.CommentatorLibraryRepository
+import com.fredsystems.komarochess.audio.CustomCommentatorRepository
+import com.fredsystems.komarochess.audio.CommentatorDefinition
 import com.fredsystems.komarochess.audio.ImportProgress
 import com.fredsystems.komarochess.data.AppSettings
 import com.fredsystems.komarochess.data.CommentaryMode
 import com.fredsystems.komarochess.data.SettingsRepository
 import com.fredsystems.komarochess.ui.theme.CommentatorArt
+import com.fredsystems.komarochess.ui.common.ImageViewerDialog
 import com.fredsystems.komarochess.ui.theme.CommentatorAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +72,10 @@ fun CommentatorsScreen(
     val libraries by coordinator.libraries.collectAsState()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
+    var showImport by remember { mutableStateOf(false) }
+    var viewingId by remember { mutableStateOf<String?>(null) }
+    var bioFor by remember { mutableStateOf<CommentatorDefinition?>(null) }
+    val customRepo = CustomCommentatorRepository(coordinator.context)
     var importState by remember { mutableStateOf<ImportUiState>(ImportUiState.Idle) }
     val libraryRepo = CommentatorLibraryRepository(coordinator.context)
     var pendingAvatarFor by remember { mutableStateOf<String?>(null) }
@@ -103,6 +116,7 @@ fun CommentatorsScreen(
         if (uri != null) beginImport(libraryRepo.folderSource(uri))
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text("Commentary mode", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
@@ -134,12 +148,14 @@ fun CommentatorsScreen(
                 ) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CommentatorAvatar(
-                                def.id, 44.dp,
-                                imagePath = java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg")
-                                    .takeIf { it.exists() }?.absolutePath,
-                                assetImage = CommentatorArt.imageAsset(def.id)
-                            )
+                            Box(Modifier.clickable { viewingId = def.id }) {
+                                CommentatorAvatar(
+                                    def.id, 44.dp,
+                                    imagePath = java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg")
+                                        .takeIf { it.exists() }?.absolutePath,
+                                    assetImage = CommentatorArt.imageAsset(def.id)
+                                )
+                            }
                             Spacer(Modifier.size(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(def.name, style = MaterialTheme.typography.titleSmall)
@@ -176,8 +192,19 @@ fun CommentatorsScreen(
                                 if (selected) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
                                 Text("Use", fontSize = 11.sp)
                             }
-                            TextButton(onClick = { pendingAvatarFor = def.id; avatarLauncher.launch("image/*") }) {
-                                Text("Image", fontSize = 11.sp)
+                            TextButton(onClick = {
+                                val f = java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg")
+                                if (f.exists()) { f.delete(); scope.launch { coordinator.refreshLibraries() } }
+                                else { pendingAvatarFor = def.id; avatarLauncher.launch("image/*") }
+                            }) {
+                                Text(if (java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg").exists()) "Reset image" else "Image", fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { bioFor = def }) { Text("Bio", fontSize = 11.sp) }
+                            if (def.id.startsWith("custom_")) {
+                                TextButton(onClick = {
+                                    customRepo.remove(def.id)
+                                    scope.launch { coordinator.refreshLibraries() }
+                                }) { Text("Delete", fontSize = 11.sp) }
                             }
                             TextButton(
                                 onClick = { lib?.clips?.firstOrNull()?.let { coordinator.play(it) } },
@@ -191,27 +218,62 @@ fun CommentatorsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text("Import voice library", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "Select the original Dmitlichess repository ZIP. All four commentators are detected automatically, even under app/ogg/. Alternatively select an extracted folder.",
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onAddCustom) { Text("Add commentator", fontSize = 11.sp) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }) {
-                Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
-                Text(" Import library (ZIP)", fontSize = 11.sp)
-            }
-            OutlinedButton(onClick = { folderLauncher.launch(null) }) {
-                Icon(Icons.Filled.Download, null, Modifier.size(14.dp))
-                Text(" Folder", fontSize = 11.sp)
-            }
-        }
         if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+    }
+    FloatingActionButton(
+        onClick = { showImport = true },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+    ) { Text("Import & Add", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp)) }
+    }
+
+    if (showImport) {
+        AlertDialog(
+            onDismissRequest = { showImport = false },
+            title = { Text("Import & Add") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        showImport = false
+                        zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    }) { Text("Import Dmitlichess ZIP") }
+                    OutlinedButton(onClick = {
+                        showImport = false
+                        folderLauncher.launch(null)
+                    }) { Text("Import extracted folder") }
+                    OutlinedButton(onClick = { showImport = false; onAddCustom() }) { Text("Add custom commentator") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showImport = false }) { Text("Close") } }
+        )
+    }
+
+    viewingId?.let { id ->
+        val custom = java.io.File(coordinator.context.filesDir, "avatars/${id}.jpg")
+        val bitmap = remember(id) {
+            runCatching {
+                val b = if (custom.exists()) BitmapFactory.decodeFile(custom.absolutePath)
+                else CommentatorArt.imageAsset(id)?.let { a ->
+                    coordinator.context.assets.open(a).use { BitmapFactory.decodeStream(it) }
+                }
+                b?.asImageBitmap()
+            }.getOrNull()
+        }
+        val credit = CommentatorArt.credits[id]
+        ImageViewerDialog(
+            image = bitmap,
+            title = CommentatorCatalog.nameOf(id),
+            credit = credit?.first ?: "User-provided image",
+            source = credit?.second ?: "On this device",
+            onDismiss = { viewingId = null }
+        )
+    }
+    bioFor?.let { def ->
+        AlertDialog(
+            onDismissRequest = { bioFor = null },
+            title = { Text(def.name) },
+            text = { Text(def.bio.ifBlank { def.blurb }) },
+            confirmButton = { TextButton(onClick = { bioFor = null }) { Text("Close") } }
+        )
     }
 
     ImportLibraryDialog(state = importState, onDismiss = { importState = ImportUiState.Idle })

@@ -22,6 +22,8 @@ Images are used with attribution. Copyright licenses do not grant personality/pu
 | `capablanca.jpg` | José Raúl Capablanca | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1921.jpg) |
 | `lasker.jpg` | Emanuel Lasker | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Frank_Eugene_Smith_-_Bildnis_Schachweltmeister_Dr._Emanuel_Lasker.jpg) |
 | `tal.jpg` | Mikhail Tal | CC BY-SA 3.0, Gerhard Hund | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1961_Oberhausen.jpg) |
+| `carlsen.jpg` | Magnus Carlsen | CC BY-SA 4.0, Lennart Ootes | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:FIDE_World_FR_Chess_Championship_2019_-_Magnus_Carlsen_(cropped1).jpg) |
+| `kasparov.jpg` | Garry Kasparov | CC BY-SA 3.0, Comet Photo AG / ETH Zürich | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Garry_Kasparov_-_1987_-_cropped.jpg) |
 
 Other personas use original monogram artwork. Users can upload a custom image for any commentator or persona; uploads stay on the device.
 

@@ -92,11 +92,8 @@ fun ChessBoard(
     var boardWidthPx by remember { mutableStateOf(0) }
     var boardLongPressTriggered by remember { mutableStateOf(false) }
 
-    LaunchedEffect(board.moveNumber) {
-        if (board.moveNumber > 0 && draggedMove) {
-            draggedMove = false
-            animation.snapTo(1f)
-        } else if (board.moveNumber > 0) {
+    LaunchedEffect(board.lastMoveFrom, board.lastMoveTo) {
+        if (board.lastMoveFrom != null && board.lastMoveTo != null) {
             animation.snapTo(0f)
             animation.animateTo(1f, tween(190, easing = FastOutSlowInEasing))
         } else {

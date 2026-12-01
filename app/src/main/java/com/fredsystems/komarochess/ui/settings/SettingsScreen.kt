@@ -333,7 +333,11 @@ fun SettingsScreen(
         }, onDismiss = { piecePicker = false })
     }
     if (showPersonas) {
-        PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { showPersonas = false })
+        PersonaChooserDialog(
+            currentId = settings.personalityId,
+            onSelect = { id -> scope.launch { settingsRepo.update { it.copy(personalityId = id) } } },
+            onDismiss = { showPersonas = false }
+        )
     }
 
     availableUpdate?.let { release ->

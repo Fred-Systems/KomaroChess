@@ -61,6 +61,7 @@ import com.fredsystems.komarochess.audio.CommentaryLogStore
 import com.fredsystems.komarochess.ui.favorites.FavoritesScreen
 import com.fredsystems.komarochess.ui.play.PlayScreen
 import com.fredsystems.komarochess.ui.play.CommentaryLogDialog
+import com.fredsystems.komarochess.ui.play.MatchSetupDialog
 import com.fredsystems.komarochess.ui.settings.SettingsScreen
 import com.fredsystems.komarochess.ui.settings.PersonaChooserDialog
 import com.fredsystems.komarochess.ui.soundboard.SoundboardScreen
@@ -103,7 +104,8 @@ fun KomaroApp() {
                     if (settingsSnapshot.moveSoundsEnabled &&
                         settingsSnapshot.audioMode in setOf(AudioMode.BOTH, AudioMode.MOVES_ONLY)
                     ) soundPlayer.play(event, settingsSnapshot.moveSoundVolume)
-                }
+                },
+                isCommentaryPlaying = { coordinator.queue.isPlaying.value }
             ) as T
     })
 
@@ -166,7 +168,12 @@ fun KomaroApp() {
                         onLog = { dialog = DialogKind.LOG },
                         onSave = { vm.saveGameNow(); info = "Game saved" },
                         onLoad = { dialog = DialogKind.LOAD },
-                        onPersona = { dialog = DialogKind.PERSONA }
+                        onPersona = { dialog = DialogKind.PERSONA },
+                        onToggleBook = { appScope.launch { settingsRepo.update { it.copy(openingBookEnabled = !it.openingBookEnabled) } } },
+                        onMatch = { dialog = DialogKind.MATCH },
+                        onAnalysis = { if (vm.analysisMode.value) vm.exitAnalysis() else vm.enterAnalysis() },
+                        onMainLine = { vm.exitAnalysis() },
+                        onSaveAnalysis = { vm.saveAnalysis(); info = "Analysis saved" }
                     )
                     Destination.SOUNDBOARD -> SoundboardScreen(coordinator, libraryRepo, soundboardFilter)
                     Destination.FAVORITES -> FavoritesScreen(coordinator, libraryRepo)
@@ -219,7 +226,17 @@ fun KomaroApp() {
                     }
                 }
             )
-            DialogKind.PERSONA -> PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { dialog = null })
+            DialogKind.MATCH -> MatchSetupDialog(
+                active = vm.matchConfig.value != null,
+                onStart = { vm.startMatch(it) },
+                onStop = { vm.stopMatch() },
+                onDismiss = { dialog = null }
+            )
+            DialogKind.PERSONA -> PersonaChooserDialog(
+                currentId = settings.personalityId,
+                onSelect = { id -> appScope.launch { settingsRepo.update { it.copy(personalityId = id) } } },
+                onDismiss = { dialog = null }
+            )
             DialogKind.LOAD -> {
                 val saved by libraryRepo.games.collectAsState(initial = emptyList())
                 AlertDialog(
@@ -348,4 +365,4 @@ fun KomaroApp() {
     }
 }
 
-private enum class DialogKind { ENGINE, LEVELS, NEW_GAME, LOG, LOAD, PERSONA }
+private enum class DialogKind { ENGINE, LEVELS, NEW_GAME, LOG, LOAD, PERSONA, MATCH }

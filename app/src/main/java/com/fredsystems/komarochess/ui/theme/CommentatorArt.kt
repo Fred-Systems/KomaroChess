@@ -35,10 +35,28 @@ object CommentatorArt {
     fun style(id: String): AvatarStyle =
         styles[id] ?: AvatarStyle(Color(0xFF9C7CFF), Color(0xFF3B2A72), id.take(2).uppercase())
 
+    val credits = mapOf(
+        "dmitri" to ("Giuseppe Gabelli · CC BY-SA 4.0" to "https://commons.wikimedia.org/wiki/File:Komarov_Dimitri_TDC_46.jpg"),
+        "maurice" to ("Jennifer Huemmer · CC BY-SA 4.0" to "https://commons.wikimedia.org/wiki/File:Maurice_Ashley_playing_chess.jpg"),
+        "yasser" to ("Fernando Pereira / Anefo · CC0" to "https://commons.wikimedia.org/wiki/File:Yasser_Seirawan_1980.jpg"),
+        "morphy" to ("Public domain" to "https://commons.wikimedia.org/wiki/File:Paul_Morphy_1859_photo_portrait.jpg"),
+        "capablanca" to ("Agence Rol · Public domain" to "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1921.jpg"),
+        "lasker" to ("Frank Eugene · Public domain" to "https://commons.wikimedia.org/wiki/File:Frank_Eugene_Smith_-_Bildnis_Schachweltmeister_Dr._Emanuel_Lasker.jpg"),
+        "tal" to ("Gerhard Hund · CC BY-SA 3.0" to "https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1961_Oberhausen.jpg"),
+        "carlsen" to ("Lennart Ootes · CC BY-SA 4.0" to "https://commons.wikimedia.org/wiki/File:FIDE_World_FR_Chess_Championship_2019_-_Magnus_Carlsen_(cropped1).jpg"),
+        "kasparov" to ("Comet Photo AG / ETH Zürich · CC BY-SA 3.0" to "https://commons.wikimedia.org/wiki/File:Garry_Kasparov_-_1987_-_cropped.jpg")
+    )
+
     fun imageAsset(id: String): String? = when (id) {
         "dmitri" -> "images/komarov.jpg"
         "maurice" -> "images/ashley.jpg"
         "yasser" -> "images/seirawan.jpg"
+        "morphy" -> "images/morphy.jpg"
+        "capablanca" -> "images/capablanca.jpg"
+        "lasker" -> "images/lasker.jpg"
+        "tal" -> "images/tal.jpg"
+        "carlsen" -> "images/carlsen.jpg"
+        "kasparov" -> "images/kasparov.jpg"
         else -> null
     }
 }

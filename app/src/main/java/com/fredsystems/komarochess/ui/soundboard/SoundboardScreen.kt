@@ -63,6 +63,7 @@ fun SoundboardScreen(
     var commentator by remember { mutableStateOf(initialCommentator ?: "all") }
     var category by remember { mutableStateOf<ClipCategory?>(null) }
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
+    var sortMode by remember { mutableStateOf("Commentator") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { coordinator.refreshLibraries() }
     val installedIds = libraries.filter { it.installed }.map { it.id }
@@ -70,7 +71,7 @@ fun SoundboardScreen(
         if (commentator != "all" && commentator !in installedIds) commentator = "all"
     }
 
-    val filtered = SoundboardSearch.filter(
+    val searched = SoundboardSearch.filter(
         libraries = libraries,
         preferences = prefs,
         query = query,
@@ -78,6 +79,13 @@ fun SoundboardScreen(
         category = category,
         filter = filter.name
     )
+    val filtered = when (sortMode) {
+        "Name" -> searched.sortedBy { it.key }
+        "Category" -> searched.sortedWith(compareBy({ it.category.label }, { it.commentatorId }, { it.key }))
+        "Recent" -> searched.sortedByDescending { prefs[it.prefKey]?.lastPlayedAt ?: 0 }
+        "Popular" -> searched.sortedByDescending { prefs[it.prefKey]?.playCount ?: 0 }
+        else -> searched.sortedWith(compareBy({ it.commentatorId }, { it.key }))
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
         OutlinedTextField(
@@ -126,6 +134,16 @@ fun SoundboardScreen(
                     selected = category == c,
                     onClick = { category = c },
                     label = { Text(c.label, fontSize = 11.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Commentator", "Name", "Category", "Recent", "Popular").forEach { mode ->
+                FilterChip(
+                    selected = sortMode == mode,
+                    onClick = { sortMode = mode },
+                    label = { Text(mode, fontSize = 10.sp) }
                 )
             }
         }
