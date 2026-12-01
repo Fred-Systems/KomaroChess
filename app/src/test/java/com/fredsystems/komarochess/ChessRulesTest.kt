@@ -60,6 +60,13 @@ class ChessRulesTest {
         assertEquals("exd5", SanGenerator.generate(b, moveFor(b, Square.E4, Square.D5)))
     }
 
+    @Test fun knightSanUsesN() {
+        val b = position("e2e4", "e7e5")
+        assertEquals("Nf3", SanGenerator.generate(b, moveFor(b, Square.G1, Square.F3)))
+        val c = position("g1f3", "e7e5", "g2g3")
+        assertEquals("Nc6", SanGenerator.generate(c, moveFor(c, Square.B8, Square.C6)))
+    }
+
     @Test fun illegalMoveIsRejected() {
         val b = Board()
         assertTrue(b.legalMoves().none { it.toString().equals("e2e5", true) })

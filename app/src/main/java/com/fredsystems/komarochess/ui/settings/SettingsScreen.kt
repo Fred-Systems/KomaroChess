@@ -1,6 +1,8 @@
 package com.fredsystems.komarochess.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -138,7 +142,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Section("Appearance") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ThemeMode.entries.forEach { m ->
                     FilterChip(
                         selected = settings.themeMode == m,
@@ -161,7 +165,7 @@ fun SettingsScreen(
         }
 
         Section("Engine") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(
                     selected = settings.selectedEngine == "aetheris_classic",
                     onClick = { scope.launch { settingsRepo.update { it.copy(selectedEngine = "aetheris_classic") } } },
@@ -207,7 +211,7 @@ fun SettingsScreen(
 
         Section("Audio & commentary") {
             Text("Audio mode", fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AudioMode.entries.forEach { mode ->
                     FilterChip(
                         selected = settings.audioMode == mode,
@@ -223,7 +227,7 @@ fun SettingsScreen(
                 scope.launch { settingsRepo.update { s -> s.copy(commentaryVolume = it) } }
             }
             Text("When a move happens while commenting", fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CommentaryQueueMode.entries.forEach { mode ->
                     val label = when (mode) {
                         CommentaryQueueMode.WAIT -> "Wait"
@@ -249,7 +253,7 @@ fun SettingsScreen(
                 scope.launch { settingsRepo.update { s -> s.copy(moveSoundVolume = it) } }
             }
             Text("Move sound set: ${SoundPacks.label(settings.soundPack)}", fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SoundPacks.all.forEach { pack ->
                     FilterChip(
                         selected = settings.soundPack == pack.id,
@@ -286,6 +290,42 @@ fun SettingsScreen(
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        Section("Chess clock") {
+            SwitchRow("Enable clock in games", settings.clockEnabled) { enabled ->
+                scope.launch { settingsRepo.update { s -> s.copy(clockEnabled = enabled) } }
+            }
+            Text("Presets", fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("1+0", "3+0", "5+0", "10+0", "3+2", "5+3", "15+10").forEach { preset ->
+                    FilterChip(selected = settings.clockPreset == preset, onClick = {
+                        val parts = preset.split("+")
+                        scope.launch {
+                            settingsRepo.update {
+                                it.copy(clockPreset = preset, clockInitialMinutes = parts[0].toInt(),
+                                    clockIncrementSeconds = parts[1].toInt(), clockDelaySeconds = 0, clockTimePerMoveSeconds = 0)
+                            }
+                        }
+                    }, label = { Text(preset, fontSize = 10.sp) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                NumberField("Min", settings.clockInitialMinutes, Modifier.weight(1f)) { v ->
+                    scope.launch { settingsRepo.update { it.copy(clockInitialMinutes = v, clockPreset = "Custom") } }
+                }
+                NumberField("Inc", settings.clockIncrementSeconds, Modifier.weight(1f)) { v ->
+                    scope.launch { settingsRepo.update { it.copy(clockIncrementSeconds = v, clockPreset = "Custom") } }
+                }
+                NumberField("Delay", settings.clockDelaySeconds, Modifier.weight(1f)) { v ->
+                    scope.launch { settingsRepo.update { it.copy(clockDelaySeconds = v, clockPreset = "Custom") } }
+                }
+                NumberField("Move", settings.clockTimePerMoveSeconds, Modifier.weight(1f)) { v ->
+                    scope.launch { settingsRepo.update { it.copy(clockTimePerMoveSeconds = v, clockPreset = "Custom") } }
+                }
+            }
+            Text("Min = initial minutes, Inc = increment, Delay = delay before clock starts, Move = seconds per move (overrides main time).",
+                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Section("Updates") {
@@ -348,7 +388,11 @@ fun SettingsScreen(
                 Column {
                     Text("KomaroChess ${release.version} is available (you have ${com.fredsystems.komarochess.BuildConfig.VERSION_NAME}).", fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text(release.notes.take(600), fontSize = 11.sp)
+                    Text(
+                        release.notes,
+                        fontSize = 11.sp,
+                        modifier = Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())
+                    )
                 }
             },
             confirmButton = {
@@ -359,6 +403,21 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun NumberField(label: String, value: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    var text by remember { mutableStateOf(value.toString()) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { next ->
+            text = next
+            next.toIntOrNull()?.coerceIn(0, 600)?.let(onChange)
+        },
+        label = { Text(label, fontSize = 10.sp) },
+        singleLine = true,
+        modifier = modifier
+    )
 }
 
 @Composable

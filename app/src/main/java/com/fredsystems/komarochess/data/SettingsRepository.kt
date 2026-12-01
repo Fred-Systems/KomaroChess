@@ -43,7 +43,13 @@ data class AppSettings(
     val moveSoundVolume: Float = 0.7f,
     val playerColor: String = "white",
     val flipped: Boolean = false,
-    val showCoordinates: Boolean = true
+    val showCoordinates: Boolean = true,
+    val clockEnabled: Boolean = false,
+    val clockPreset: String = "5+0",
+    val clockInitialMinutes: Int = 5,
+    val clockIncrementSeconds: Int = 0,
+    val clockDelaySeconds: Int = 0,
+    val clockTimePerMoveSeconds: Int = 0
 )
 
 private object Keys {
@@ -69,6 +75,12 @@ private object Keys {
     val PLAYER_COLOR = stringPreferencesKey("player_color")
     val FLIPPED = booleanPreferencesKey("flipped")
     val COORDINATES = booleanPreferencesKey("coordinates")
+    val CLOCK_ENABLED = booleanPreferencesKey("clock_enabled")
+    val CLOCK_PRESET = stringPreferencesKey("clock_preset")
+    val CLOCK_MINUTES = intPreferencesKey("clock_minutes")
+    val CLOCK_INCREMENT = intPreferencesKey("clock_increment")
+    val CLOCK_DELAY = intPreferencesKey("clock_delay")
+    val CLOCK_PER_MOVE = intPreferencesKey("clock_per_move")
 }
 
 private fun read(p: Preferences) = AppSettings(
@@ -95,7 +107,13 @@ private fun read(p: Preferences) = AppSettings(
     moveSoundVolume = (p[Keys.MOVE_VOLUME] ?: 0.7f).coerceIn(0f, 1f),
     playerColor = p[Keys.PLAYER_COLOR] ?: "white",
     flipped = p[Keys.FLIPPED] ?: false,
-    showCoordinates = p[Keys.COORDINATES] ?: true
+    showCoordinates = p[Keys.COORDINATES] ?: true,
+    clockEnabled = p[Keys.CLOCK_ENABLED] ?: false,
+    clockPreset = p[Keys.CLOCK_PRESET] ?: "5+0",
+    clockInitialMinutes = p[Keys.CLOCK_MINUTES] ?: 5,
+    clockIncrementSeconds = p[Keys.CLOCK_INCREMENT] ?: 0,
+    clockDelaySeconds = p[Keys.CLOCK_DELAY] ?: 0,
+    clockTimePerMoveSeconds = p[Keys.CLOCK_PER_MOVE] ?: 0
 )
 
 private fun save(p: MutablePreferences, s: AppSettings) {
@@ -121,6 +139,12 @@ private fun save(p: MutablePreferences, s: AppSettings) {
     p[Keys.PLAYER_COLOR] = s.playerColor
     p[Keys.FLIPPED] = s.flipped
     p[Keys.COORDINATES] = s.showCoordinates
+    p[Keys.CLOCK_ENABLED] = s.clockEnabled
+    p[Keys.CLOCK_PRESET] = s.clockPreset
+    p[Keys.CLOCK_MINUTES] = s.clockInitialMinutes
+    p[Keys.CLOCK_INCREMENT] = s.clockIncrementSeconds
+    p[Keys.CLOCK_DELAY] = s.clockDelaySeconds
+    p[Keys.CLOCK_PER_MOVE] = s.clockTimePerMoveSeconds
 }
 
 class SettingsRepository(private val context: Context) {

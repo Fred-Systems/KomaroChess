@@ -41,6 +41,10 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 
 See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
 
+## v1.1.7 fixes
+
+Filter rows now scroll horizontally instead of stretching, the soundboard has a Show all/reset control and all categories, the commentary log dialog scrolls including its action buttons, and update notes scroll. Knight SAN is now `Nf3` instead of `Kf3`. Added a fully customizable clock (presets plus minutes/increment/delay/time-per-move) for engine games, a play-a-friend mode that flips the board each move, and continuous analysis/evaluation while those panels are enabled.
+
 ## v1.1.6 fixes
 
 Personality selection is now persisted reliably (the dialog no longer cancels its own save). Board flipping now works and choosing Black auto-flips; move animation no longer re-triggers on navigation. The opening book can be toggled from the Play screen. Engine lines show SAN and numeric evaluations, and the eval bar is white-on-bottom from White's perspective regardless of whose turn it is. Added analysis mode with branch tracking/saving, engine-vs-engine matches with per-side engine/persona/level and commentary-aware pacing, soundboard sorting, and a compact **Import & Add** button in Voices. Persona/commentator photos open full-screen with zoom and credits, with Bio and image-reset controls; added freely licensed Carlsen and Kasparov portraits.

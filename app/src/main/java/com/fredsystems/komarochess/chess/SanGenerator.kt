@@ -16,7 +16,7 @@ object SanGenerator {
         if (type == "KING" && kotlin.math.abs(move.from.ordinal - move.to.ordinal) == 2) {
             sb.append(if (move.to.ordinal > move.from.ordinal) "O-O" else "O-O-O")
         } else {
-            if (!isPawn) sb.append(type.first())
+            if (!isPawn) sb.append(letter(type))
             if (!isPawn) {
                 val rivals = board.legalMoves().filter {
                     it.to == move.to && it.from != move.from && board.getPiece(it.from).name.endsWith(type)
@@ -33,7 +33,7 @@ object SanGenerator {
             if (capture) sb.append('x')
             sb.append(move.to.toString().lowercase())
             if (move.promotion != Piece.NONE) {
-                sb.append('=').append(move.promotion.name.substringAfter('_').first())
+                sb.append('=').append(letter(move.promotion.name.substringAfter('_')))
             }
         }
         if (board.doMove(move)) {
@@ -41,5 +41,15 @@ object SanGenerator {
             board.undoMove()
         }
         return sb.toString()
+    }
+
+    private fun letter(type: String) = when (type) {
+        "KNIGHT" -> 'N'
+        "KING" -> 'K'
+        "QUEEN" -> 'Q'
+        "ROOK" -> 'R'
+        "BISHOP" -> 'B'
+        "PAWN" -> 'P'
+        else -> type.firstOrNull() ?: '?'
     }
 }

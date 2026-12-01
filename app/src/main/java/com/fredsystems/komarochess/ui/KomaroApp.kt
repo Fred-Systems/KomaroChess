@@ -173,7 +173,8 @@ fun KomaroApp() {
                         onMatch = { dialog = DialogKind.MATCH },
                         onAnalysis = { if (vm.analysisMode.value) vm.exitAnalysis() else vm.enterAnalysis() },
                         onMainLine = { vm.exitAnalysis() },
-                        onSaveAnalysis = { vm.saveAnalysis(); info = "Analysis saved" }
+                        onSaveAnalysis = { vm.saveAnalysis(); info = "Analysis saved" },
+                        onFriend = { vm.startFriendGame(); info = "Friend game started — board flips each move" }
                     )
                     Destination.SOUNDBOARD -> SoundboardScreen(coordinator, libraryRepo, soundboardFilter)
                     Destination.FAVORITES -> FavoritesScreen(coordinator, libraryRepo)

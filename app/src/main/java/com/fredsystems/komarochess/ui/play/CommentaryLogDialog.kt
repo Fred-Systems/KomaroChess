@@ -1,14 +1,14 @@
 package com.fredsystems.komarochess.ui.play
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -47,16 +47,14 @@ fun CommentaryLogDialog(
         onDismissRequest = onDismiss,
         title = { Text("Commentary log") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("${entries.size} commentaries this session", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (entries.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Text("Play some moves to build a commentary log.", fontSize = 12.sp)
                 } else {
-                    LazyColumn(Modifier.fillMaxWidth().height(260.dp)) {
-                        items(entries, key = { it.at }) { entry ->
-                            LogRow(entry, context, onPlay = { onPlayEntry(entry) })
-                        }
+                    entries.forEach { entry ->
+                        LogRow(entry, context, onPlay = { onPlayEntry(entry) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))

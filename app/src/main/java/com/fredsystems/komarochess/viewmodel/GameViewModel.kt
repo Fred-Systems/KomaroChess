@@ -2,6 +2,7 @@ package com.fredsystems.komarochess.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -68,6 +69,15 @@ class GameViewModel(
     val analysisLines = mutableStateOf<List<String>>(emptyList())
     val analysisArrows = mutableStateOf<List<BoardArrow>>(emptyList())
     val matchConfig = mutableStateOf<MatchConfig?>(null)
+    val vsFriend = mutableStateOf(false)
+    val whiteTimeMs = mutableLongStateOf(300_000L)
+    val blackTimeMs = mutableLongStateOf(300_000L)
+    val analysisEnabled = mutableStateOf(false)
+    val evalEnabled = mutableStateOf(false)
+    private var clockJob: Job? = null
+    private var clockDelayUntil = 0L
+    private var analysisJob: Job? = null
+    private var evalJob: Job? = null
     val analysisMode = mutableStateOf(false)
     val analysisBranches = mutableStateListOf<String>()
     private val mainLine = mutableListOf<String>()
@@ -89,6 +99,8 @@ class GameViewModel(
                     stopEngine()
                     maybeEngineMove()
                 }
+                if (s.clockEnabled && clockJob == null) startClock()
+                if (!s.clockEnabled) stopClock()
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -184,6 +196,7 @@ class GameViewModel(
 
     private fun makeMove(move: Move) {
         val fenBefore = board.fen
+        val movedSide = board.sideToMove
         val san = SanGenerator.generate(board, move)
         val from = move.from.ordinal
         val to = move.to.ordinal
@@ -224,6 +237,18 @@ class GameViewModel(
             else -> "move"
         }
         onSound(sound)
+
+        val s = settings.value
+        if (s.clockEnabled) {
+            val target = if (movedSide == Side.WHITE) whiteTimeMs else blackTimeMs
+            target.longValue += s.clockIncrementSeconds * 1000L
+            if (s.clockTimePerMoveSeconds > 0) target.longValue = s.clockTimePerMoveSeconds * 1000L
+            clockDelayUntil = System.currentTimeMillis() + s.clockDelaySeconds * 1000L
+        }
+        if (vsFriend.value) {
+            val flip = board.sideToMove == Side.BLACK
+            viewModelScope.launch { settingsRepo.update { it.copy(flipped = flip) } }
+        }
 
         val ctx = MoveContext(
             san = san,
@@ -284,6 +309,7 @@ class GameViewModel(
 
     private fun maybeEngineMove() {
         if (boardState.value.gameOver || historyIndex.intValue != moveList.size) return
+        if (vsFriend.value) return
         val match = matchConfig.value
         if (match != null) {
             viewModelScope.launch {
@@ -308,6 +334,16 @@ class GameViewModel(
     fun stopMatch() {
         matchConfig.value = null
         stopEngine()
+    }
+
+    fun startFriendGame() {
+        matchConfig.value = null
+        vsFriend.value = true
+        newGame("white")
+    }
+
+    fun stopFriendGame() {
+        vsFriend.value = false
     }
 
     fun forceEngineMove() = startEngineSearch()
@@ -440,6 +476,71 @@ class GameViewModel(
             selectedSquare = null,
             legalTargets = emptySet()
         )
+    }
+
+    private fun startClock() {
+        clockJob?.cancel()
+        val s = settings.value
+        whiteTimeMs.longValue = s.clockInitialMinutes * 60_000L
+        blackTimeMs.longValue = s.clockInitialMinutes * 60_000L
+        clockDelayUntil = 0L
+        clockJob = viewModelScope.launch(Dispatchers.Default) {
+            var last = System.currentTimeMillis()
+            while (true) {
+                kotlinx.coroutines.delay(250)
+                val now = System.currentTimeMillis()
+                val delta = now - last
+                last = now
+                if (boardState.value.gameOver) break
+                if (now < clockDelayUntil) continue
+                if (board.sideToMove == Side.WHITE) whiteTimeMs.longValue -= delta else blackTimeMs.longValue -= delta
+                withContext(Dispatchers.Main) {
+                    if (whiteTimeMs.longValue <= 0L || blackTimeMs.longValue <= 0L) {
+                        gameResult.value = if (whiteTimeMs.longValue <= 0L) "Black wins on time" else "White wins on time"
+                        stopEngine()
+                        clockJob?.cancel()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopClock() {
+        clockJob?.cancel()
+        clockJob = null
+    }
+
+    fun setClockEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.update { it.copy(clockEnabled = enabled) } }
+    }
+
+    fun setAnalysisEnabled(enabled: Boolean) {
+        analysisEnabled.value = enabled
+        if (enabled) {
+            analyze()
+            if (analysisJob == null) analysisJob = viewModelScope.launch(Dispatchers.Default) {
+                while (analysisEnabled.value) {
+                    kotlinx.coroutines.delay(2000)
+                    analyze()
+                }
+            }
+        } else {
+            analysisJob?.cancel(); analysisJob = null
+            analysisLines.value = emptyList(); analysisArrows.value = emptyList()
+        }
+    }
+
+    fun setEvalEnabled(enabled: Boolean) {
+        evalEnabled.value = enabled
+        if (enabled) {
+            refreshEvaluation()
+            if (evalJob == null) evalJob = viewModelScope.launch(Dispatchers.Default) {
+                while (evalEnabled.value) {
+                    kotlinx.coroutines.delay(1500)
+                    refreshEvaluation()
+                }
+            }
+        } else { evalJob?.cancel(); evalJob = null }
     }
 
     fun analyze() {

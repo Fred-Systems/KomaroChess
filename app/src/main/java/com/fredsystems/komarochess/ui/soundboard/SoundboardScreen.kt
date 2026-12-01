@@ -1,6 +1,8 @@
 package com.fredsystems.komarochess.ui.soundboard
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -98,7 +100,7 @@ fun SoundboardScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LibraryFilter.entries.forEach { f ->
                 FilterChip(
                     selected = filter == f,
@@ -108,7 +110,7 @@ fun SoundboardScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
                 selected = commentator == "all",
                 onClick = { commentator = "all" },
@@ -123,13 +125,13 @@ fun SoundboardScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
                 selected = category == null,
                 onClick = { category = null },
                 label = { Text("All", fontSize = 11.sp) }
             )
-            ClipCategory.entries.take(8).forEach { c ->
+            ClipCategory.entries.forEach { c ->
                 FilterChip(
                     selected = category == c,
                     onClick = { category = c },
@@ -138,7 +140,7 @@ fun SoundboardScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Commentator", "Name", "Category", "Recent", "Popular").forEach { mode ->
                 FilterChip(
                     selected = sortMode == mode,
@@ -156,15 +158,20 @@ fun SoundboardScreen(
         if (filtered.isEmpty()) {
             Text(
                 if (libraries.none { it.installed })
-                    "No voice library imported yet. Tap Import library below or open the Voices tab to import the Dmitlichess ZIP."
+                    "No voice library imported yet. Open the Voices tab and use Import & Add to import the Dmitlichess ZIP."
                 else "No recordings match these filters. Try clearing the search or choosing a different commentator.",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
         }
-        OutlinedButton(onClick = { scope.launch { coordinator.refreshLibraries() } }) {
-            Text("Refresh library", fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { scope.launch { coordinator.refreshLibraries() } }) {
+                Text("Refresh library", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = {
+                query = ""; commentator = "all"; category = null; filter = LibraryFilter.ALL
+            }) { Text("Show all", fontSize = 11.sp) }
         }
         Spacer(Modifier.height(4.dp))
         LazyColumn(

@@ -86,12 +86,11 @@ fun PlayScreen(
     onMatch: () -> Unit,
     onAnalysis: () -> Unit,
     onMainLine: () -> Unit,
-    onSaveAnalysis: () -> Unit
+    onSaveAnalysis: () -> Unit,
+    onFriend: () -> Unit
 ) {
     val state = vm.boardState.value
     val scroll = rememberScrollState()
-    var showEval by remember { mutableStateOf(false) }
-    var showLines by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -138,12 +137,22 @@ fun PlayScreen(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        if (settings.clockEnabled) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatClock(vm.whiteTimeMs.longValue), fontSize = 13.sp,
+                    color = if (state.sideToMove == com.fredsystems.komarochess.chess.PieceColor.WHITE)
+                        MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatClock(vm.blackTimeMs.longValue), fontSize = 13.sp,
+                    color = if (state.sideToMove == com.fredsystems.komarochess.chess.PieceColor.BLACK)
+                        MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
-            val size = maxOf(200.dp, minOf(maxWidth - (if (showEval) 54.dp else 8.dp), 460.dp))
+            val size = maxOf(200.dp, minOf(maxWidth - (if (vm.evalEnabled.value) 54.dp else 8.dp), 460.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (showEval) EvaluationBar(vm.evaluation.intValue, state.sideToMove, size)
+                if (vm.evalEnabled.value) EvaluationBar(vm.evaluation.intValue, state.sideToMove, size)
                 ChessBoard(
                     board = state,
                     onSquareClick = { vm.onSquareClick(it) },
@@ -171,20 +180,20 @@ fun PlayScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilledTonalButton(onClick = { showEval = !showEval }, modifier = Modifier.weight(1f),
+            FilledTonalButton(onClick = { vm.setEvalEnabled(!vm.evalEnabled.value) }, modifier = Modifier.weight(1f),
                 contentPadding = ButtonDefaults.TextButtonContentPadding) {
                 Icon(Icons.Filled.Assessment, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Eval", fontSize = 12.sp)
             }
-            FilledTonalButton(onClick = { showLines = !showLines; vm.analyze() }, modifier = Modifier.weight(1f),
+            FilledTonalButton(onClick = { vm.setAnalysisEnabled(!vm.analysisEnabled.value) }, modifier = Modifier.weight(1f),
                 contentPadding = ButtonDefaults.TextButtonContentPadding) {
                 Icon(Icons.Filled.Book, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Lines", fontSize = 12.sp)
             }
         }
-        if (showLines) {
+        if (vm.analysisEnabled.value) {
             Card(modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))) {
                 Column(Modifier.padding(8.dp)) {
@@ -288,6 +297,11 @@ fun PlayScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
+        FilledTonalButton(onClick = { if (vm.vsFriend.value) vm.stopFriendGame() else onFriend() },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = ButtonDefaults.TextButtonContentPadding) {
+            Text(if (vm.vsFriend.value) "Stop friend game" else "Play a friend", fontSize = 12.sp)
+        }
         FilledTonalButton(onClick = onMatch, modifier = Modifier.fillMaxWidth(),
             contentPadding = ButtonDefaults.TextButtonContentPadding) {
             Icon(Icons.Filled.SportsEsports, null, Modifier.size(16.dp))
@@ -339,6 +353,12 @@ fun PlayScreen(
         }
         Spacer(Modifier.height(10.dp))
     }
+}
+
+@Composable
+private fun formatClock(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    return "${total / 60}:${"%02d".format(total % 60)}"
 }
 
 @Composable
