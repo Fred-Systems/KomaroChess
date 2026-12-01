@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
@@ -69,8 +67,8 @@ fun SettingsScreen(
     val games by libraryRepo.games.collectAsState(initial = emptyList())
     val libs by coordinator.libraries.collectAsState()
     val scroll = rememberScrollState()
-    var boardMenu by remember { mutableStateOf(false) }
-    var pieceMenu by remember { mutableStateOf(false) }
+    var boardPicker by remember { mutableStateOf(false) }
+    var piecePicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var checking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
@@ -150,28 +148,12 @@ fun SettingsScreen(
                 }
             }
             Text("Board theme", fontSize = 12.sp)
-            OutlinedButton(onClick = { boardMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { boardPicker = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(BoardThemes.byId(settings.boardTheme).label)
             }
-            DropdownMenu(expanded = boardMenu, onDismissRequest = { boardMenu = false }) {
-                BoardThemes.all.forEach { t ->
-                    DropdownMenuItem(text = { Text(t.label) }, onClick = {
-                        scope.launch { settingsRepo.update { it.copy(boardTheme = t.id) } }
-                        boardMenu = false
-                    })
-                }
-            }
             Text("Piece set", fontSize = 12.sp)
-            OutlinedButton(onClick = { pieceMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { piecePicker = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(PieceSets.byId(settings.pieceSet).label)
-            }
-            DropdownMenu(expanded = pieceMenu, onDismissRequest = { pieceMenu = false }) {
-                PieceSets.all.forEach { s ->
-                    DropdownMenuItem(text = { Text(s.label) }, onClick = {
-                        scope.launch { settingsRepo.update { it.copy(pieceSet = s.id) } }
-                        pieceMenu = false
-                    })
-                }
             }
             SwitchRow("Show coordinates", settings.showCoordinates) {
                 scope.launch { settingsRepo.update { s -> s.copy(showCoordinates = it) } }
@@ -338,6 +320,18 @@ fun SettingsScreen(
         Spacer(Modifier.height(20.dp))
     }
 
+    if (boardPicker) {
+        BoardThemePickerDialog(settings.boardTheme, onSelect = { id ->
+            scope.launch { settingsRepo.update { it.copy(boardTheme = id) } }
+            boardPicker = false
+        }, onDismiss = { boardPicker = false })
+    }
+    if (piecePicker) {
+        PieceSetPickerDialog(settings.pieceSet, onSelect = { id ->
+            scope.launch { settingsRepo.update { it.copy(pieceSet = id) } }
+            piecePicker = false
+        }, onDismiss = { piecePicker = false })
+    }
     if (showPersonas) {
         PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { showPersonas = false })
     }

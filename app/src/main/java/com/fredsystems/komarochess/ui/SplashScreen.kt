@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredsystems.komarochess.audio.CommentatorCatalog
+import com.fredsystems.komarochess.ui.theme.CommentatorArt
 import com.fredsystems.komarochess.ui.theme.CommentatorAvatar
 import kotlinx.coroutines.delay
 
@@ -50,7 +51,7 @@ fun SplashScreen(onFinish: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 CommentatorCatalog.definitions.forEach { def ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CommentatorAvatar(def.id, 52.dp)
+                        CommentatorAvatar(def.id, 52.dp, assetImage = CommentatorArt.imageAsset(def.id))
                         Spacer(Modifier.height(6.dp))
                         Text(def.name.split(' ').last(), fontSize = 10.sp, maxLines = 1)
                     }

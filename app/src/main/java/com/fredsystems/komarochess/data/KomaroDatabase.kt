@@ -54,7 +54,10 @@ interface KomaroDao {
     fun favorites(): Flow<List<ClipPreference>>
 
     @Insert
-    suspend fun saveGame(game: GameRecordEntity)
+    suspend fun saveGame(game: GameRecordEntity): Long
+
+    @Query("DELETE FROM game_records WHERE id = :id")
+    suspend fun deleteGame(id: Long)
 
     @Query("SELECT * FROM game_records ORDER BY playedAt DESC LIMIT :limit")
     fun recentGames(limit: Int = 30): Flow<List<GameRecordEntity>>
@@ -98,6 +101,8 @@ class LibraryRepository(private val db: KomaroDatabase) {
         else db.dao().setFavorite(key, value)
     }
     suspend fun markPlayed(key: String) = db.dao().markPlayed(key, System.currentTimeMillis())
-    suspend fun saveGame(pgn: String, moves: String, result: String) =
+    suspend fun saveGame(pgn: String, moves: String, result: String): Long =
         db.dao().saveGame(GameRecordEntity(pgn = pgn, moves = moves, result = result))
+
+    suspend fun deleteGame(id: Long) = db.dao().deleteGame(id)
 }

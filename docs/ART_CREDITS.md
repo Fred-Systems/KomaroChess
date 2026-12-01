@@ -21,6 +21,7 @@ Images are used with attribution. Copyright licenses do not grant personality/pu
 | `morphy.jpg` | Paul Morphy | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Paul_Morphy_1859_photo_portrait.jpg) |
 | `capablanca.jpg` | José Raúl Capablanca | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1921.jpg) |
 | `lasker.jpg` | Emanuel Lasker | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Frank_Eugene_Smith_-_Bildnis_Schachweltmeister_Dr._Emanuel_Lasker.jpg) |
+| `tal.jpg` | Mikhail Tal | CC BY-SA 3.0, Gerhard Hund | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1961_Oberhausen.jpg) |
 
 Other personas use original monogram artwork. Users can upload a custom image for any commentator or persona; uploads stay on the device.
 

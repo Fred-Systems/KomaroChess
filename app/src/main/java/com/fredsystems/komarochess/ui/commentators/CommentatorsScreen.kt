@@ -46,6 +46,7 @@ import com.fredsystems.komarochess.audio.ImportProgress
 import com.fredsystems.komarochess.data.AppSettings
 import com.fredsystems.komarochess.data.CommentaryMode
 import com.fredsystems.komarochess.data.SettingsRepository
+import com.fredsystems.komarochess.ui.theme.CommentatorArt
 import com.fredsystems.komarochess.ui.theme.CommentatorAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -136,7 +137,8 @@ fun CommentatorsScreen(
                             CommentatorAvatar(
                                 def.id, 44.dp,
                                 imagePath = java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg")
-                                    .takeIf { it.exists() }?.absolutePath
+                                    .takeIf { it.exists() }?.absolutePath,
+                                assetImage = CommentatorArt.imageAsset(def.id)
                             )
                             Spacer(Modifier.size(10.dp))
                             Column(Modifier.weight(1f)) {

@@ -34,6 +34,13 @@ object CommentatorArt {
 
     fun style(id: String): AvatarStyle =
         styles[id] ?: AvatarStyle(Color(0xFF9C7CFF), Color(0xFF3B2A72), id.take(2).uppercase())
+
+    fun imageAsset(id: String): String? = when (id) {
+        "dmitri" -> "images/komarov.jpg"
+        "maurice" -> "images/ashley.jpg"
+        "yasser" -> "images/seirawan.jpg"
+        else -> null
+    }
 }
 
 @Composable

@@ -28,6 +28,11 @@ object AetherisEngine {
         }.getOrDefault("")
     }
 
+    fun analysis(fen: String, depth: Int = 8, timeMs: Int = 1500, count: Int = 3): String {
+        ensureInitialized()
+        return runCatching { NativeEngine.analyzeFen(fen, depth, timeMs, count, 0) }.getOrDefault("")
+    }
+
     fun evaluate(fen: String): Int {
         ensureInitialized()
         return runCatching { NativeEngine.evaluateFen(fen) }.getOrDefault(0)

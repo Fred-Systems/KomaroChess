@@ -27,7 +27,7 @@ object Personalities {
         Personality("morphy", "Paul Morphy", "Historic", "≈2700", "Rapid development, open files, relentless initiative", "images/morphy.jpg", 80, 55, 65, 40, 48, 10),
         Personality("capablanca", "José Raúl Capablanca", "Historic", "≈2700", "Faultless technique and endgame precision", "images/capablanca.jpg", 38, 80, 40, 85, 60, 11),
         Personality("lasker", "Emanuel Lasker", "Historic", "≈2700", "Pragmatic, tough and psychologically sharp", "images/lasker.jpg", 58, 62, 70, 65, 55, 10),
-        Personality("tal", "Mikhail Tal", "Archetype", "≈2650", "Chaotic sacrifice and tactical mayhem", null, 95, 20, 90, 15, 35, 9),
+        Personality("tal", "Mikhail Tal", "Historic", "≈2650", "Chaotic sacrifice and tactical mayhem", "images/tal.jpg", 95, 20, 90, 15, 35, 9),
         Personality("carlsen", "Magnus Carlsen", "Archetype", "≈2880", "Grinds down tiny advantages, long endgames", null, 48, 78, 60, 80, 62, 12),
         Personality("kasparov", "Garry Kasparov", "Archetype", "≈2850", "Dynamic preparation and forcing initiative", null, 82, 60, 80, 50, 52, 12),
         Personality("maximum", "Maximum", "Engine", "Raw", "Full-strength calculation, no personality", null, 50, 50, 50, 50, 50, 12)

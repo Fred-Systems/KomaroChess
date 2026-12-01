@@ -5,6 +5,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
@@ -52,6 +56,8 @@ import com.fredsystems.komarochess.engine.StockfishLevel
 import com.fredsystems.komarochess.ui.commentators.CommentatorsScreen
 import com.fredsystems.komarochess.ui.commentators.CustomCommentatorScreen
 import com.fredsystems.komarochess.audio.CustomCommentatorRepository
+import com.fredsystems.komarochess.audio.CommentaryLogEntry
+import com.fredsystems.komarochess.audio.CommentaryLogStore
 import com.fredsystems.komarochess.ui.favorites.FavoritesScreen
 import com.fredsystems.komarochess.ui.play.PlayScreen
 import com.fredsystems.komarochess.ui.play.CommentaryLogDialog
@@ -100,6 +106,12 @@ fun KomaroApp() {
                 }
             ) as T
     })
+
+    LaunchedEffect(Unit) { coordinator.log.collect { vm.setSessionLog(it) } }
+    val restoredLog = vm.loadedCommentary.value
+    LaunchedEffect(restoredLog) { if (restoredLog.isNotEmpty()) coordinator.log.value = restoredLog }
+    val commentRequest by vm.commentaryRequest.collectAsState()
+    LaunchedEffect(commentRequest) { commentRequest?.let { coordinator.enqueue(it.second.clip) } }
 
     DisposableEffect(Unit) {
         onDispose { soundPlayer.release(); coordinator.release() }
@@ -191,7 +203,22 @@ fun KomaroApp() {
         }
 
         when (dialog) {
-            DialogKind.LOG -> CommentaryLogDialog(coordinator, vm, onDismiss = { dialog = null })
+            DialogKind.LOG -> CommentaryLogDialog(
+                coordinator = coordinator,
+                onDismiss = { dialog = null },
+                onPlayEntry = { entry -> appScope.launch { vm.navigateTo(entry.ply, false); coordinator.playAndWait(entry.clip) } },
+                onReplayAll = { entries ->
+                    dialog = null
+                    appScope.launch {
+                        vm.navigateTo(0, false)
+                        coordinator.stop()
+                        entries.forEach { entry ->
+                            vm.navigateTo(entry.ply, false)
+                            coordinator.playAndWait(entry.clip)
+                        }
+                    }
+                }
+            )
             DialogKind.PERSONA -> PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { dialog = null })
             DialogKind.LOAD -> {
                 val saved by libraryRepo.games.collectAsState(initial = emptyList())
@@ -201,12 +228,26 @@ fun KomaroApp() {
                     text = {
                         LazyColumn {
                             items(saved, key = { it.id }) { game ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
-                                    vm.loadGameFrom(game.moves)
-                                    info = "Loaded ${game.moves.split(' ').size} plies"
-                                    dialog = null
+                                    appScope.launch {
+                                        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            CommentaryLogStore.load(app, game.id)
+                                        }
+                                        vm.loadGameFrom(game.moves, saved)
+                                        info = "Loaded ${game.moves.split(' ').size} plies"
+                                        dialog = null
+                                    }
                                 }) {
-                                    Text("${game.result} · ${game.moves.take(50)}…", fontSize = 11.sp)
+                                        Text("${game.result} · ${game.moves.take(40)}…", fontSize = 11.sp)
+                                    }
+                                    TextButton(onClick = {
+                                        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                            libraryRepo.deleteGame(game.id)
+                                            CommentaryLogStore.delete(app, game.id)
+                                        }
+                                        info = "Game deleted"
+                                    }) { Text("Delete", fontSize = 11.sp) }
                                 }
                             }
                         }
@@ -237,8 +278,8 @@ fun KomaroApp() {
                 onDismissRequest = { dialog = null },
                 title = { Text("Stockfish strength") },
                 text = {
-                    Column {
-                        StockfishLevel.entries.forEach { level ->
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(StockfishLevel.entries) { level ->
                             TextButton(onClick = {
                                 appScope.launch { settingsRepo.update { it.copy(stockfishLevel = level.ordinal + 1) } }
                                 vm.forceEngineMove()

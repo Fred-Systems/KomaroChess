@@ -7,12 +7,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fredsystems.komarochess.audio.MoveContext
+import com.fredsystems.komarochess.audio.CommentaryLogEntry
+import com.fredsystems.komarochess.audio.CommentaryLogStore
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.fredsystems.komarochess.book.OpeningBook
 import com.fredsystems.komarochess.chess.BoardState
 import com.fredsystems.komarochess.chess.Piece as UiPiece
 import com.fredsystems.komarochess.chess.PieceColor
 import com.fredsystems.komarochess.chess.PieceType
 import com.fredsystems.komarochess.chess.SanGenerator
+import com.fredsystems.komarochess.chess.BoardArrow
+import androidx.compose.ui.graphics.Color
 import com.fredsystems.komarochess.data.AppSettings
 import com.fredsystems.komarochess.data.LibraryRepository
 import com.fredsystems.komarochess.data.SettingsRepository
@@ -54,6 +59,11 @@ class GameViewModel(
     val evaluation = mutableIntStateOf(0)
     val gameResult = mutableStateOf<String?>(null)
     val moveNumber = mutableIntStateOf(0)
+    val sessionLog = mutableStateOf<List<CommentaryLogEntry>>(emptyList())
+    val commentaryRequest = MutableStateFlow<Pair<Long, CommentaryLogEntry>?>(null)
+    val loadedCommentary = mutableStateOf<List<CommentaryLogEntry>>(emptyList())
+    val analysisLines = mutableStateOf<List<String>>(emptyList())
+    val analysisArrows = mutableStateOf<List<BoardArrow>>(emptyList())
 
     private var generation = 0
     private var searchJob: Job? = null
@@ -233,7 +243,7 @@ class GameViewModel(
         refreshEvaluation()
     }
 
-    private fun goTo(index: Int) {
+    private fun goTo(index: Int, playCommentary: Boolean = true) {
         stopEngine()
         val target = index.coerceIn(0, positions.lastIndex)
         board.loadFromFen(positions[target])
@@ -241,6 +251,11 @@ class GameViewModel(
         boardState.value = toUi(board).copy(moveNumber = target)
         gameResult.value = null
         refreshEvaluation()
+        if (playCommentary && target > 0) {
+            sessionLog.value.firstOrNull { it.ply == target }?.let {
+                commentaryRequest.value = System.currentTimeMillis() to it
+            }
+        }
     }
 
     fun undo() = goTo(historyIndex.intValue - 2)
@@ -385,13 +400,41 @@ class GameViewModel(
         )
     }
 
-    fun saveGameNow() {
+    fun analyze() {
         viewModelScope.launch(Dispatchers.IO) {
-            libraryRepo.saveGame(pgn(), moveList.joinToString(" "), "Saved in progress")
+            val raw = AetherisEngine.analysis(board.fen, 8, 1500, 3)
+            val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() && it.contains('|') }.take(3).toList()
+            val arrows = lines.mapNotNull { line ->
+                val uci = line.substringBefore('|').trim().split(' ').firstOrNull()
+                if (uci != null && uci.length >= 4) {
+                    val from = com.github.bhlangonijr.chesslib.Square.valueOf(uci.substring(0, 2).uppercase()).ordinal
+                    val to = com.github.bhlangonijr.chesslib.Square.valueOf(uci.substring(2, 4).uppercase()).ordinal
+                    BoardArrow(from, to, Color(0xFFF2C14E))
+                } else null
+            }
+            withContext(Dispatchers.Main) {
+                analysisLines.value = lines
+                analysisArrows.value = arrows
+            }
         }
     }
 
-    fun loadGameFrom(uciMoves: String) {
+    fun playUci(uci: String) {
+        val legal = board.legalMoves().map { it.toString().lowercase(Locale.ROOT) }
+        legalMove(uci, legal)?.let { makeMove(it) }
+    }
+
+    fun saveGameNow() {
+        val entries = sessionLog.value
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = libraryRepo.saveGame(pgn(), moveList.joinToString(" "), "Saved in progress")
+            CommentaryLogStore.save(getApplication(), id, entries)
+        }
+    }
+
+    fun loadGameFrom(uciMoves: String, commentary: List<CommentaryLogEntry> = emptyList()) {
+        loadedCommentary.value = commentary
+        sessionLog.value = commentary
         stopEngine()
         board = Board()
         positions.clear(); positions += board.fen
@@ -414,7 +457,9 @@ class GameViewModel(
         boardState.value = toUi(board).copy(moveNumber = moveList.size)
     }
 
-    fun navigateTo(ply: Int) = goTo(ply)
+    fun navigateTo(ply: Int, playCommentary: Boolean = true) = goTo(ply, playCommentary)
+
+    fun setSessionLog(entries: List<CommentaryLogEntry>) { sessionLog.value = entries }
 
     override fun onCleared() {
         super.onCleared()

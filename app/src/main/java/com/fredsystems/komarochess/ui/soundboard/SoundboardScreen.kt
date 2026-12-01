@@ -23,9 +23,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +64,11 @@ fun SoundboardScreen(
     var category by remember { mutableStateOf<ClipCategory?>(null) }
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { coordinator.refreshLibraries() }
+    val installedIds = libraries.filter { it.installed }.map { it.id }
+    LaunchedEffect(installedIds) {
+        if (commentator != "all" && commentator !in installedIds) commentator = "all"
+    }
 
     val filtered = SoundboardSearch.filter(
         libraries = libraries,
@@ -131,12 +138,15 @@ fun SoundboardScreen(
         if (filtered.isEmpty()) {
             Text(
                 if (libraries.none { it.installed })
-                    "No voice library imported yet. Open the Voices tab and import the Dmitlichess ZIP to browse recordings."
+                    "No voice library imported yet. Tap Import library below or open the Voices tab to import the Dmitlichess ZIP."
                 else "No recordings match these filters. Try clearing the search or choosing a different commentator.",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
+        }
+        OutlinedButton(onClick = { scope.launch { coordinator.refreshLibraries() } }) {
+            Text("Refresh library", fontSize = 11.sp)
         }
         Spacer(Modifier.height(4.dp))
         LazyColumn(

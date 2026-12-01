@@ -37,7 +37,7 @@ data class AppSettings(
     val commentaryEnabled: Boolean = true,
     val commentaryVolume: Float = 0.85f,
     val commentaryQueueMode: CommentaryQueueMode = CommentaryQueueMode.WAIT,
-    val audioMode: AudioMode = AudioMode.BOTH,
+    val audioMode: AudioMode = AudioMode.COMMENTARY_ONLY,
     val soundPack: String = "classic",
     val moveSoundsEnabled: Boolean = true,
     val moveSoundVolume: Float = 0.7f,
@@ -89,7 +89,7 @@ private fun read(p: Preferences) = AppSettings(
     commentaryVolume = (p[Keys.COMMENTARY_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
     commentaryQueueMode = runCatching { CommentaryQueueMode.valueOf(p[Keys.QUEUE_MODE] ?: "WAIT") }
         .getOrDefault(CommentaryQueueMode.WAIT),
-    audioMode = runCatching { AudioMode.valueOf(p[Keys.AUDIO_MODE] ?: "BOTH") }.getOrDefault(AudioMode.BOTH),
+    audioMode = runCatching { AudioMode.valueOf(p[Keys.AUDIO_MODE] ?: "COMMENTARY_ONLY") }.getOrDefault(AudioMode.COMMENTARY_ONLY),
     soundPack = p[Keys.SOUND_PACK] ?: "classic",
     moveSoundsEnabled = p[Keys.MOVE_SOUNDS] ?: true,
     moveSoundVolume = (p[Keys.MOVE_VOLUME] ?: 0.7f).coerceIn(0f, 1f),

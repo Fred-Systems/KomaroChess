@@ -26,8 +26,9 @@ class AudioQueueController(private val context: Context, private val onCompleted
     }
 
     fun playNow(item: QueueItem, onDone: (() -> Unit)? = null) {
-        stop()
+        clearPlayer()
         pendingCompletion = onDone
+        queue.clear()
         queue.addLast(item)
         next()
     }
@@ -36,8 +37,7 @@ class AudioQueueController(private val context: Context, private val onCompleted
         queue.clear()
     }
 
-    fun stop() {
-        queue.clear()
+    private fun clearPlayer() {
         player?.runCatching {
             setOnCompletionListener(null)
             setOnErrorListener(null)
@@ -45,8 +45,13 @@ class AudioQueueController(private val context: Context, private val onCompleted
             release()
         }
         player = null
-        paused = false
         _isPlaying.value = false
+    }
+
+    fun stop() {
+        queue.clear()
+        clearPlayer()
+        paused = false
         val done = pendingCompletion
         pendingCompletion = null
         done?.invoke()
@@ -65,11 +70,11 @@ class AudioQueueController(private val context: Context, private val onCompleted
             runCatching { player?.start() }
             paused = false
             _isPlaying.value = true
-        } else next()
+        } else if (player == null) next()
     }
 
     private fun finishCurrent(prefKey: String?) {
-        _isPlaying.value = false
+        clearPlayer()
         onCompleted(prefKey)
         val done = pendingCompletion
         pendingCompletion = null
@@ -80,14 +85,14 @@ class AudioQueueController(private val context: Context, private val onCompleted
     private fun next() {
         val item = queue.removeFirstOrNull()
         if (item == null) {
-            _isPlaying.value = false
+            clearPlayer()
             return
         }
         if (!item.file.exists()) {
             next()
             return
         }
-        player?.runCatching { release() }
+        clearPlayer()
         val mp = MediaPlayer()
         player = mp
         runCatching {
@@ -102,8 +107,7 @@ class AudioQueueController(private val context: Context, private val onCompleted
             mp.setOnPreparedListener { runCatching { it.start() }; _isPlaying.value = true }
             mp.setOnCompletionListener { finishCurrent(item.prefKey) }
             mp.setOnErrorListener { _, _, _ ->
-                _isPlaying.value = false
-                player = null
+                clearPlayer()
                 val done = pendingCompletion
                 pendingCompletion = null
                 done?.invoke()
@@ -112,7 +116,7 @@ class AudioQueueController(private val context: Context, private val onCompleted
             }
             mp.prepareAsync()
         }.onFailure {
-            player = null
+            clearPlayer()
             next()
         }
     }

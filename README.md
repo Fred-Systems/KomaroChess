@@ -41,6 +41,15 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 
 See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
 
+## v1.1.5 fixes
+
+- Commentary playback now advances correctly: a finished clip no longer blocks later clips, so every move can be spoken.
+- Commentary-only is the default audio mode (move sounds can be enabled in Settings).
+- Replay-all closes the log, resets the board and replays moves one by one, with each move shown while its comment plays and the next move waiting for completion.
+- Saved games store their commentary; delete is available in the Load dialog, and the log has a Clear button.
+- Board navigation controls (start/back/forward/end), an eval bar and an engine-lines panel with move arrows were added below/around the board.
+- Commentator, persona and splash avatars now use the bundled freely licensed images; the level, soundboard, board-theme and piece-theme lists are scrollable with previews.
+
 ## Important: voice recordings are NOT bundled
 
 The source project [dmitlichess](https://github.com/vincentsimard/dmitlichess) is licensed WTFPL, but that license covers the **extension source code**. The four voice libraries it contains (~8,800 `.ogg` clips) were, by the project's own README, *extracted* from third-party streams/clips. No permission from the four speakers or the broadcasters is documented, and the add-on store listing does not grant redistribution rights for the recordings themselves.
