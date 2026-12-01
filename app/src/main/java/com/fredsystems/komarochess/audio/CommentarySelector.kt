@@ -18,7 +18,20 @@ data class MoveContext(
     val endState: String = "",
     val isOpening: Boolean = false,
     val ply: Int = 1,
-    val evaluationSwingCp: Int = 0
+    val evaluationSwingCp: Int = 0,
+    val fenBefore: String = "",
+    val fenAfter: String = ""
+)
+
+data class CommentaryLogEntry(
+    val ply: Int,
+    val san: String,
+    val commentatorId: String,
+    val label: String,
+    val clip: Clip,
+    val fenBefore: String,
+    val fenAfter: String,
+    val at: Long = System.currentTimeMillis()
 )
 
 class CommentarySelector(
@@ -54,6 +67,10 @@ class CommentarySelector(
             ctx.isOpening && ctx.ply <= 12 -> { add(san, 5f); add("start", 1f) }
             else -> add(san, 5f)
         }
+        add("excellent", 0.7f)
+        add("brilliant", 0.5f)
+        add("blunder", 0.5f)
+        add("mistake", 0.5f)
         add("misc", 0.8f)
         add("fill", 0.6f)
         return out
@@ -63,7 +80,9 @@ class CommentarySelector(
         if (library.clips.isEmpty()) return null
         val weighted = mutableListOf<Pair<Clip, Float>>()
         candidateKeys(ctx).forEach { (key, base) ->
-            library.clipsByKey[key].orEmpty().forEach { clip ->
+            val group = library.clipsByKey[key].orEmpty()
+            val usable = if (group.any { it.singleOnly }) listOf(group.first()) else group
+            usable.forEach { clip ->
                 val pref = preferences[clip.prefKey]
                 var weight = base
                 when (pref?.rating) {

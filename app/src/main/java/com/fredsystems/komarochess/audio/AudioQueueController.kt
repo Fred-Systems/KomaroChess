@@ -3,6 +3,7 @@ package com.fredsystems.komarochess.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import com.fredsystems.komarochess.data.CommentaryQueueMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -15,14 +16,18 @@ class AudioQueueController(private val context: Context, private val onCompleted
     private val queue = ArrayDeque<QueueItem>()
     private var player: MediaPlayer? = null
     private var paused = false
+    var mode: CommentaryQueueMode = CommentaryQueueMode.WAIT
+    private var pendingCompletion: (() -> Unit)? = null
 
     fun enqueue(item: QueueItem) {
+        if (mode == CommentaryQueueMode.LATEST && player != null) queue.clear()
         queue.addLast(item)
         if (player == null && !paused) next()
     }
 
-    fun playNow(item: QueueItem) {
+    fun playNow(item: QueueItem, onDone: (() -> Unit)? = null) {
         stop()
+        pendingCompletion = onDone
         queue.addLast(item)
         next()
     }
@@ -35,12 +40,16 @@ class AudioQueueController(private val context: Context, private val onCompleted
         queue.clear()
         player?.runCatching {
             setOnCompletionListener(null)
+            setOnErrorListener(null)
             if (isPlaying) stop()
             release()
         }
         player = null
         paused = false
         _isPlaying.value = false
+        val done = pendingCompletion
+        pendingCompletion = null
+        done?.invoke()
     }
 
     fun pause() {
@@ -57,6 +66,15 @@ class AudioQueueController(private val context: Context, private val onCompleted
             paused = false
             _isPlaying.value = true
         } else next()
+    }
+
+    private fun finishCurrent(prefKey: String?) {
+        _isPlaying.value = false
+        onCompleted(prefKey)
+        val done = pendingCompletion
+        pendingCompletion = null
+        done?.invoke()
+        if (!paused) next()
     }
 
     private fun next() {
@@ -82,15 +100,13 @@ class AudioQueueController(private val context: Context, private val onCompleted
             mp.setDataSource(item.file.absolutePath)
             mp.setVolume(item.volume, item.volume)
             mp.setOnPreparedListener { runCatching { it.start() }; _isPlaying.value = true }
-            mp.setOnCompletionListener {
-                _isPlaying.value = false
-                onCompleted(item.prefKey)
-                player = null
-                if (!paused) next()
-            }
+            mp.setOnCompletionListener { finishCurrent(item.prefKey) }
             mp.setOnErrorListener { _, _, _ ->
                 _isPlaying.value = false
                 player = null
+                val done = pendingCompletion
+                pendingCompletion = null
+                done?.invoke()
                 next()
                 true
             }

@@ -2,6 +2,8 @@ package com.fredsystems.komarochess.ui
 
 import android.app.Application
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,15 +43,20 @@ import com.fredsystems.komarochess.audio.CommentaryCoordinator
 import com.fredsystems.komarochess.audio.MoveSoundPlayer
 import com.fredsystems.komarochess.chess.PieceType
 import com.fredsystems.komarochess.data.AppSettings
+import com.fredsystems.komarochess.data.AudioMode
 import com.fredsystems.komarochess.data.KomaroDatabase
 import com.fredsystems.komarochess.data.LibraryRepository
 import com.fredsystems.komarochess.data.SettingsRepository
 import com.fredsystems.komarochess.data.ThemeMode
 import com.fredsystems.komarochess.engine.StockfishLevel
 import com.fredsystems.komarochess.ui.commentators.CommentatorsScreen
+import com.fredsystems.komarochess.ui.commentators.CustomCommentatorScreen
+import com.fredsystems.komarochess.audio.CustomCommentatorRepository
 import com.fredsystems.komarochess.ui.favorites.FavoritesScreen
 import com.fredsystems.komarochess.ui.play.PlayScreen
+import com.fredsystems.komarochess.ui.play.CommentaryLogDialog
 import com.fredsystems.komarochess.ui.settings.SettingsScreen
+import com.fredsystems.komarochess.ui.settings.PersonaChooserDialog
 import com.fredsystems.komarochess.ui.soundboard.SoundboardScreen
 import com.fredsystems.komarochess.ui.theme.KomaroTheme
 import com.fredsystems.komarochess.viewmodel.GameViewModel
@@ -70,6 +77,9 @@ fun KomaroApp() {
 
     var settingsSnapshot by remember { mutableStateOf(settings) }
     settingsSnapshot = settings
+    LaunchedEffect(settings.soundPack) { soundPlayer.setPack(settings.soundPack) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var showCustom by remember { mutableStateOf(false) }
     var showSplash by remember { mutableStateOf(true) }
     var lastCrash by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -84,7 +94,9 @@ fun KomaroApp() {
                 app, settingsRepo, libraryRepo,
                 onMoveEvent = { coordinator.onMove(it) },
                 onSound = { event ->
-                    if (settingsSnapshot.moveSoundsEnabled) soundPlayer.play(event, settingsSnapshot.moveSoundVolume)
+                    if (settingsSnapshot.moveSoundsEnabled &&
+                        settingsSnapshot.audioMode in setOf(AudioMode.BOTH, AudioMode.MOVES_ONLY)
+                    ) soundPlayer.play(event, settingsSnapshot.moveSoundVolume)
                 }
             ) as T
     })
@@ -138,13 +150,18 @@ fun KomaroApp() {
                         commentary = coordinator.status.collectAsState().value,
                         onNewGame = { dialog = DialogKind.NEW_GAME },
                         onEnginePicker = { dialog = DialogKind.ENGINE },
-                        onLevels = { dialog = DialogKind.LEVELS }
+                        onLevels = { dialog = DialogKind.LEVELS },
+                        onLog = { dialog = DialogKind.LOG },
+                        onSave = { vm.saveGameNow(); info = "Game saved" },
+                        onLoad = { dialog = DialogKind.LOAD },
+                        onPersona = { dialog = DialogKind.PERSONA }
                     )
                     Destination.SOUNDBOARD -> SoundboardScreen(coordinator, libraryRepo, soundboardFilter)
                     Destination.FAVORITES -> FavoritesScreen(coordinator, libraryRepo)
                     Destination.COMMENTATORS -> CommentatorsScreen(
                         coordinator, settingsRepo, settings,
-                        onOpenSoundboard = { id -> soundboardFilter = id; destination = Destination.SOUNDBOARD }
+                        onOpenSoundboard = { id -> soundboardFilter = id; destination = Destination.SOUNDBOARD },
+                        onAddCustom = { showCustom = true }
                     )
                     Destination.SETTINGS -> SettingsScreen(
                         settingsRepo, settings, libraryRepo, coordinator,
@@ -164,6 +181,7 @@ fun KomaroApp() {
                 },
                 dismissButton = {
                     Column {
+                        TextButton(onClick = { vm.cancelPromotion() }) { Text("Cancel / choose later") }
                         TextButton(onClick = { vm.choosePromotion(PieceType.ROOK) }) { Text("Rook") }
                         TextButton(onClick = { vm.choosePromotion(PieceType.BISHOP) }) { Text("Bishop") }
                         TextButton(onClick = { vm.choosePromotion(PieceType.KNIGHT) }) { Text("Knight") }
@@ -173,6 +191,29 @@ fun KomaroApp() {
         }
 
         when (dialog) {
+            DialogKind.LOG -> CommentaryLogDialog(coordinator, vm, onDismiss = { dialog = null })
+            DialogKind.PERSONA -> PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { dialog = null })
+            DialogKind.LOAD -> {
+                val saved by libraryRepo.games.collectAsState(initial = emptyList())
+                AlertDialog(
+                    onDismissRequest = { dialog = null },
+                    title = { Text("Saved games") },
+                    text = {
+                        LazyColumn {
+                            items(saved, key = { it.id }) { game ->
+                                TextButton(onClick = {
+                                    vm.loadGameFrom(game.moves)
+                                    info = "Loaded ${game.moves.split(' ').size} plies"
+                                    dialog = null
+                                }) {
+                                    Text("${game.result} · ${game.moves.take(50)}…", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { dialog = null }) { Text("Close") } }
+                )
+            }
             DialogKind.ENGINE -> AlertDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text("Choose engine") },
@@ -247,8 +288,23 @@ fun KomaroApp() {
             )
         }
 
-        if (showSplash) SplashScreen(onFinish = { showSplash = false })
+        if (showCustom) {
+        CustomCommentatorScreen(
+            CustomCommentatorRepository(app), coordinator, onDone = { showCustom = false }
+        )
+    } else if (showSplash) {
+        SplashScreen(onFinish = { showSplash = false })
+    }
+
+    info?.let { message ->
+        AlertDialog(
+            onDismissRequest = { info = null },
+            title = { Text("KomaroChess") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }
+        )
+    }
     }
 }
 
-private enum class DialogKind { ENGINE, LEVELS, NEW_GAME }
+private enum class DialogKind { ENGINE, LEVELS, NEW_GAME, LOG, LOAD, PERSONA }

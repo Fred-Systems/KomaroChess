@@ -42,7 +42,12 @@ object CommentatorCatalog {
             "A national master and streamer whose uninhibited reactions became a beloved part of online chess culture. His clips add spontaneous, humorous energy to any game."
         )
     )
-    fun nameOf(id: String) = definitions.firstOrNull { it.id == id }?.name ?: id.replaceFirstChar { it.uppercase() }
+    private val extras = mutableMapOf<String, CommentatorDefinition>()
+    fun registerExtra(def: CommentatorDefinition) { extras[def.id] = def }
+    fun clearExtras() = extras.clear()
+    fun allDefinitions(): List<CommentatorDefinition> = definitions + extras.values.sortedBy { it.name }
+    fun nameOf(id: String) = (definitions + extras.values).firstOrNull { it.id == id }?.name
+        ?: id.replaceFirstChar { it.uppercase() }
 }
 
 data class Clip(
@@ -51,7 +56,8 @@ data class Clip(
     val fileName: String,
     val file: File,
     val category: ClipCategory,
-    val phrase: String? = null
+    val phrase: String? = null,
+    val singleOnly: Boolean = false
 ) {
     val prefKey: String get() = "$commentatorId|$key|$fileName"
     val label: String get() = key.replace('_', ' ').trim().ifEmpty { fileName }
@@ -127,10 +133,19 @@ class CommentatorLibraryRepository(private val context: Context) {
     fun libraryDir(id: String) = File(root, id)
 
     fun scan(): List<CommentatorLibrary> {
-        val ids = (LibraryImportEngine.KNOWN_IDS + root.listFiles()
+        val customRepo = CustomCommentatorRepository(context)
+        CommentatorCatalog.clearExtras()
+        customRepo.customIds().forEach { id ->
+            val name = customRepo.config(id)?.optString("name").takeUnless { it.isNullOrBlank() } ?: "Custom commentator"
+            CommentatorCatalog.registerExtra(
+                CommentatorDefinition(id, name, "Custom", "Your own recorded commentary", "")
+            )
+        }
+        val ids = (LibraryImportEngine.KNOWN_IDS + customRepo.customIds() + root.listFiles()
             ?.filter { it.isDirectory }?.map { it.name }.orEmpty()).distinct()
         return ids.map { id ->
             val dir = libraryDir(id)
+            val customName = customRepo.config(id)?.optString("name")?.takeIf { it.isNotBlank() }
             val clips = mutableListOf<Clip>()
             var bytes = 0L
             val index = File(dir, "index.json")
@@ -148,7 +163,8 @@ class CommentatorLibraryRepository(private val context: Context) {
                             .getOrDefault(ClipCategorizer.categorize(key))
                         clips += Clip(
                             id, key, fileName, file, category,
-                            phrase = c.optString("phrase").takeIf { it.isNotBlank() }
+                            phrase = c.optString("phrase").takeIf { it.isNotBlank() },
+                            singleOnly = c.optBoolean("single", false)
                         )
                         bytes += file.length()
                     }
@@ -175,7 +191,7 @@ class CommentatorLibraryRepository(private val context: Context) {
             }
             CommentatorLibrary(
                 id = id,
-                name = CommentatorCatalog.nameOf(id),
+                name = customName ?: CommentatorCatalog.nameOf(id),
                 clips = clips.sortedBy { it.key },
                 installed = dir.exists() && clips.isNotEmpty(),
                 bytes = bytes

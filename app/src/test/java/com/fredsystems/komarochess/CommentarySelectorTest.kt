@@ -66,8 +66,8 @@ class CommentarySelectorTest {
 
     @Test fun stockfishLevelsAreDistinctAndOrdered() {
         val levels = StockfishLevel.entries
-        assertEquals(8, levels.size)
-        assertTrue(levels.zipWithNext().all { (a, b) -> a.skill < b.skill && a.elo < b.elo })
+        assertEquals(12, levels.size)
+        assertTrue(levels.zipWithNext().all { (a, b) -> a.skill <= b.skill && a.elo < b.elo })
         assertEquals(StockfishLevel.L4, StockfishLevel.of(4))
     }
 }

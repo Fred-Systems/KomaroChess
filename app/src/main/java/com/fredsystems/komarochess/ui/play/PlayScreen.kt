@@ -20,6 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -59,7 +63,11 @@ fun PlayScreen(
     commentary: CommentaryStatus,
     onNewGame: () -> Unit,
     onEnginePicker: () -> Unit,
-    onLevels: () -> Unit
+    onLevels: () -> Unit,
+    onLog: () -> Unit,
+    onSave: () -> Unit,
+    onLoad: () -> Unit,
+    onPersona: () -> Unit
 ) {
     val state = vm.boardState.value
     val scroll = rememberScrollState()
@@ -161,6 +169,17 @@ fun PlayScreen(
             SmallAction(Icons.Filled.Redo, "Redo") { vm.redo() }
             SmallAction(Icons.Filled.Flip, "Flip") { vm.flipBoard() }
             SmallAction(Icons.Filled.Casino, "Engine move") { vm.forceEngineMove() }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SmallAction(Icons.Filled.List, "Log") { onLog() }
+            SmallAction(Icons.Filled.Save, "Save") { onSave() }
+            SmallAction(Icons.Filled.Restore, "Load") { onLoad() }
+            SmallAction(Icons.Filled.Person, "Style") { onPersona() }
         }
         Spacer(Modifier.height(8.dp))
         Row(

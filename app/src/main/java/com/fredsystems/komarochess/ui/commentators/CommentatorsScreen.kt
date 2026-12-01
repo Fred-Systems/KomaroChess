@@ -56,13 +56,28 @@ fun CommentatorsScreen(
     coordinator: CommentaryCoordinator,
     settingsRepo: SettingsRepository,
     settings: AppSettings,
-    onOpenSoundboard: (String) -> Unit
+    onOpenSoundboard: (String) -> Unit,
+    onAddCustom: () -> Unit
 ) {
     val libraries by coordinator.libraries.collectAsState()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
     var importState by remember { mutableStateOf<ImportUiState>(ImportUiState.Idle) }
     val libraryRepo = CommentatorLibraryRepository(coordinator.context)
+    var pendingAvatarFor by remember { mutableStateOf<String?>(null) }
+    val avatarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null && pendingAvatarFor != null) {
+            val dir = java.io.File(coordinator.context.filesDir, "avatars").apply { mkdirs() }
+            val target = java.io.File(dir, "${pendingAvatarFor}.jpg")
+            runCatching {
+                coordinator.context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+                scope.launch { coordinator.refreshLibraries() }
+            }
+        }
+        pendingAvatarFor = null
+    }
 
     fun beginImport(source: com.fredsystems.komarochess.audio.LibrarySource) {
         importState = ImportUiState.Running(
@@ -106,7 +121,7 @@ fun CommentatorsScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(CommentatorCatalog.definitions, key = { it.id }) { def ->
+            items(CommentatorCatalog.allDefinitions(), key = { it.id }) { def ->
                 val lib = libraries.firstOrNull { it.id == def.id }
                 val selected = settings.selectedCommentator == def.id
                 val enabled = def.id in settings.enabledCommentators
@@ -118,7 +133,11 @@ fun CommentatorsScreen(
                 ) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CommentatorAvatar(def.id, 44.dp)
+                            CommentatorAvatar(
+                                def.id, 44.dp,
+                                imagePath = java.io.File(coordinator.context.filesDir, "avatars/${def.id}.jpg")
+                                    .takeIf { it.exists() }?.absolutePath
+                            )
                             Spacer(Modifier.size(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(def.name, style = MaterialTheme.typography.titleSmall)
@@ -155,6 +174,9 @@ fun CommentatorsScreen(
                                 if (selected) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
                                 Text("Use", fontSize = 11.sp)
                             }
+                            TextButton(onClick = { pendingAvatarFor = def.id; avatarLauncher.launch("image/*") }) {
+                                Text("Image", fontSize = 11.sp)
+                            }
                             TextButton(
                                 onClick = { lib?.clips?.firstOrNull()?.let { coordinator.play(it) } },
                                 enabled = lib?.installed == true
@@ -174,6 +196,9 @@ fun CommentatorsScreen(
             fontSize = 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onAddCustom) { Text("Add commentator", fontSize = 11.sp) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }) {
                 Icon(Icons.Filled.Download, null, Modifier.size(14.dp))

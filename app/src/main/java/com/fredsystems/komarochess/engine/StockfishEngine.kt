@@ -24,7 +24,11 @@ enum class StockfishLevel(
     L5("Strong", "Solid and tactical", 11, 1800, 7, 1200),
     L6("Master", "Sharp calculation", 15, 2100, 9, 2000),
     L7("Grandmaster", "Deep and unforgiving", 18, 2400, 12, 3500),
-    L8("Extreme", "Full strength", 20, 2850, 20, 6000);
+    L8("Extreme", "Full strength", 20, 2850, 20, 6000),
+    L9("Grandmaster", "Deep tournament calculation", 20, 2900, 24, 9000),
+    L10("Super Grandmaster", "Elite-level depth", 20, 3000, 28, 12000),
+    L11("World Champion", "Maximum practical strength", 20, 3100, 32, 16000),
+    L12("Maximum", "No time limit compromise", 20, 3200, 40, 22000);
 
     companion object {
         fun of(value: Int) = entries.getOrNull(value - 1) ?: L4

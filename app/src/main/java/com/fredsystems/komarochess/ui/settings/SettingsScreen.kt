@@ -1,6 +1,8 @@
 package com.fredsystems.komarochess.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,13 +37,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredsystems.komarochess.audio.CommentaryCoordinator
+import com.fredsystems.komarochess.audio.SoundPacks
+import com.fredsystems.komarochess.audio.SoundPackRepository
 import com.fredsystems.komarochess.chess.BoardThemes
 import com.fredsystems.komarochess.chess.PieceSets
 import com.fredsystems.komarochess.data.AppSettings
+import com.fredsystems.komarochess.data.AudioMode
+import com.fredsystems.komarochess.data.CommentaryQueueMode
 import com.fredsystems.komarochess.data.LibraryRepository
 import com.fredsystems.komarochess.data.SettingsRepository
 import com.fredsystems.komarochess.data.ThemeMode
 import com.fredsystems.komarochess.engine.StockfishLevel
+import com.fredsystems.komarochess.engine.Personalities
 import com.fredsystems.komarochess.updater.ReleaseInfo
 import com.fredsystems.komarochess.updater.UpdateChecker
 import com.fredsystems.komarochess.updater.UpdateInstaller
@@ -70,6 +77,12 @@ fun SettingsScreen(
     var availableUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
+    var showPersonas by remember { mutableStateOf(false) }
+    var soundImportStatus by remember { mutableStateOf("") }
+    val soundPackRepo = remember { SoundPackRepository(context) }
+    val soundFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) soundImportStatus = "Imported ${soundPackRepo.importFolder(uri)} sound files"
+    }
 
     fun checkForUpdate() {
         checking = true
@@ -186,6 +199,14 @@ fun SettingsScreen(
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            OutlinedButton(onClick = { showPersonas = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Personality: ${Personalities.byId(settings.personalityId).name}")
+            }
+            Text(
+                "Personalities set the engine's style and strength; they affect both engines.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Section("Opening book") {
@@ -203,18 +224,67 @@ fun SettingsScreen(
         }
 
         Section("Audio & commentary") {
+            Text("Audio mode", fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AudioMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = settings.audioMode == mode,
+                        onClick = { scope.launch { settingsRepo.update { it.copy(audioMode = mode) } } },
+                        label = { Text(mode.name.replace('_', ' ').lowercase().replaceFirstChar { c -> c.uppercase() }, fontSize = 10.sp) }
+                    )
+                }
+            }
             SwitchRow("Voice commentary", settings.commentaryEnabled) {
                 scope.launch { settingsRepo.update { s -> s.copy(commentaryEnabled = it) } }
             }
             LabeledSlider("Commentary volume", settings.commentaryVolume) {
                 scope.launch { settingsRepo.update { s -> s.copy(commentaryVolume = it) } }
             }
+            Text("When a move happens while commenting", fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CommentaryQueueMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        CommentaryQueueMode.WAIT -> "Wait"
+                        CommentaryQueueMode.CATCHUP -> "Catch up"
+                        CommentaryQueueMode.LATEST -> "Current move"
+                    }
+                    FilterChip(
+                        selected = settings.commentaryQueueMode == mode,
+                        onClick = { scope.launch { settingsRepo.update { it.copy(commentaryQueueMode = mode) } } },
+                        label = { Text(label, fontSize = 10.sp) }
+                    )
+                }
+            }
+            Text(
+                "Wait: finish each comment before the next. Catch up: queue every move. Current move: skip old comments and speak about the latest move.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             SwitchRow("Move sounds", settings.moveSoundsEnabled) {
                 scope.launch { settingsRepo.update { s -> s.copy(moveSoundsEnabled = it) } }
             }
             LabeledSlider("Move sound volume", settings.moveSoundVolume) {
                 scope.launch { settingsRepo.update { s -> s.copy(moveSoundVolume = it) } }
             }
+            Text("Move sound set: ${SoundPacks.label(settings.soundPack)}", fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SoundPacks.all.forEach { pack ->
+                    FilterChip(
+                        selected = settings.soundPack == pack.id,
+                        onClick = { scope.launch { settingsRepo.update { it.copy(soundPack = pack.id) } } },
+                        label = { Text(pack.label, fontSize = 10.sp) }
+                    )
+                }
+            }
+            OutlinedButton(onClick = { soundFolderLauncher.launch(null) }) {
+                Text("Import Lichess sounds (legally obtained)", fontSize = 11.sp)
+            }
+            if (soundImportStatus.isNotBlank()) Text(soundImportStatus, fontSize = 10.sp)
+            Text(
+                "Lichess's standard sounds are copyrighted by SoundDogs and are not bundled. Import your own licensed copy or choose an original pack.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Section("Storage & library") {
@@ -266,6 +336,10 @@ fun SettingsScreen(
             )
         }
         Spacer(Modifier.height(20.dp))
+    }
+
+    if (showPersonas) {
+        PersonaChooserDialog(settingsRepo, settings.personalityId, onDismiss = { showPersonas = false })
     }
 
     availableUpdate?.let { release ->

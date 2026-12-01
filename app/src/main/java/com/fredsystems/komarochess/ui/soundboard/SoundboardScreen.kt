@@ -128,9 +128,19 @@ fun SoundboardScreen(
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (filtered.isEmpty()) {
+            Text(
+                if (libraries.none { it.installed })
+                    "No voice library imported yet. Open the Voices tab and import the Dmitlichess ZIP to browse recordings."
+                else "No recordings match these filters. Try clearing the search or choosing a different commentator.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+        }
         Spacer(Modifier.height(4.dp))
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(filtered, key = { it.prefKey }) { clip ->

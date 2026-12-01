@@ -14,15 +14,17 @@ object AetherisEngine {
         }
     }
 
-    fun bestMove(fen: String, depth: Int, timeMs: Int): String {
+    fun bestMove(
+        fen: String,
+        depth: Int,
+        timeMs: Int,
+        params: IntArray = intArrayOf(50, 50, 50, 50, 50)
+    ): String {
         ensureInitialized()
         return runCatching {
-            NativeEngine.searchPositionConfigured(
-                fen,
-                depth.coerceIn(1, 20),
-                timeMs.coerceIn(100, 10_000),
-                50, 50, 50, 50, 50, 2, 0
-            )
+            val p = if (params.size >= 5) params else intArrayOf(50, 50, 50, 50, 50)
+            NativeEngine.setParams(p[0], p[1], p[2], p[3], p[4], 2)
+            NativeEngine.searchPosition(fen, depth.coerceIn(1, 20), timeMs.coerceIn(100, 12_000))
         }.getOrDefault("")
     }
 

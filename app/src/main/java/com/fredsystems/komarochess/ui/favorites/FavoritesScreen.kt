@@ -79,7 +79,7 @@ fun FavoritesScreen(coordinator: CommentaryCoordinator, libraryRepo: LibraryRepo
                 modifier = Modifier.padding(top = 24.dp)
             )
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(favorites, key = { it.prefKey }) { clip ->
                 FavoriteRow(
                     clip = clip,

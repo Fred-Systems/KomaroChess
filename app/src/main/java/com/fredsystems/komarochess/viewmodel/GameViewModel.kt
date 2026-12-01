@@ -19,6 +19,7 @@ import com.fredsystems.komarochess.data.SettingsRepository
 import com.fredsystems.komarochess.engine.AetherisEngine
 import com.fredsystems.komarochess.engine.StockfishEngine
 import com.fredsystems.komarochess.engine.StockfishLevel
+import com.fredsystems.komarochess.engine.Personalities
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Side
@@ -164,6 +165,7 @@ class GameViewModel(
     }
 
     private fun makeMove(move: Move) {
+        val fenBefore = board.fen
         val san = SanGenerator.generate(board, move)
         val from = move.from.ordinal
         val to = move.to.ordinal
@@ -213,7 +215,9 @@ class GameViewModel(
             isGameEnd = isMate || draw,
             endState = if (isMate) "checkmate" else if (board.isStaleMate()) "stalemate" else if (draw) "draw" else "",
             isOpening = moveList.size <= 12,
-            ply = moveList.size
+            ply = moveList.size,
+            fenBefore = fenBefore,
+            fenAfter = board.fen
         )
         onMoveEvent(ctx)
 
@@ -284,10 +288,12 @@ class GameViewModel(
                 }
                 lastBookMove.value = uci != null
                 if (uci == null) {
+                    val persona = Personalities.byId(s.personalityId)
                     uci = if (s.selectedEngine == "stockfish") {
-                        stockfish.bestMove(fen, StockfishLevel.of(s.stockfishLevel))
+                        val level = if (persona.stockfishLevel > 0) persona.stockfishLevel else s.stockfishLevel
+                        stockfish.bestMove(fen, StockfishLevel.of(level))
                     } else {
-                        AetherisEngine.bestMove(fen, 6, 900)
+                        AetherisEngine.bestMove(fen, 6, 900, persona.params)
                     }
                 }
                 val move = legalMove(uci, legal) ?: error("Engine returned an illegal move: $uci")
@@ -378,6 +384,37 @@ class GameViewModel(
             legalTargets = emptySet()
         )
     }
+
+    fun saveGameNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryRepo.saveGame(pgn(), moveList.joinToString(" "), "Saved in progress")
+        }
+    }
+
+    fun loadGameFrom(uciMoves: String) {
+        stopEngine()
+        board = Board()
+        positions.clear(); positions += board.fen
+        moveList.clear(); sanList.clear()
+        recentBookMoves.clear()
+        gameResult.value = null
+        uciMoves.split(' ').map { it.trim().lowercase(Locale.ROOT) }.filter { it.length in 4..5 }
+            .forEach { uci ->
+                val legal = board.legalMoves().map { it.toString().lowercase(Locale.ROOT) }
+                val move = legalMove(uci, legal) ?: return@forEach
+                val san = SanGenerator.generate(board, move)
+                if (board.doMove(move)) {
+                    moveList += uci
+                    sanList += san
+                    positions += board.fen
+                }
+            }
+        historyIndex.intValue = moveList.size
+        moveNumber.intValue = moveList.size
+        boardState.value = toUi(board).copy(moveNumber = moveList.size)
+    }
+
+    fun navigateTo(ply: Int) = goTo(ply)
 
     override fun onCleared() {
         super.onCleared()

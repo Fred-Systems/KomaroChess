@@ -30,6 +30,17 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 - Designed for narrow phones such as the **DuoQin F21 Pro** (Android 11 / SDK 30): board fills the available width, controls wrap instead of horizontal scrolling, compact navigation bar, system-bar-aware edge-to-edge layout.
 - Also scales to tablets and larger displays.
 
+## Additional features (v1.1.4)
+
+- **Smart search** in the soundboard: ranked, multi-token and typo-tolerant search over clip names, keys, phrases, categories and commentator names.
+- **Move sound packs**: Classic, Aetheris-style, Wood, Digital, Soft, plus an import slot for legally obtained Lichess sounds. Audio mode can be Both, Moves only, Commentary only or Silent.
+- **Commentary timing**: Wait (finish before the next), Catch up (queue every move) or Current move (skip stale comments).
+- **Twelve Stockfish levels** up to Maximum, and selectable playing **personalities** (commentators, historic masters and archetypes) with distinct engine parameters, Elo labels, profile images and user uploads.
+- **Custom commentators**: record your own clips for fifteen move situations, choose whether a situation has one clip or several for variety, add a gallery image, and use them in gameplay.
+- **Save/load games in progress**, edit or cancel a pending promotion, and a **commentary log** below the board with replay of individual comments or replay-all while the board replays the moves in order.
+
+See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
+
 ## Important: voice recordings are NOT bundled
 
 The source project [dmitlichess](https://github.com/vincentsimard/dmitlichess) is licensed WTFPL, but that license covers the **extension source code**. The four voice libraries it contains (~8,800 `.ogg` clips) were, by the project's own README, *extracted* from third-party streams/clips. No permission from the four speakers or the broadcasters is documented, and the add-on store listing does not grant redistribution rights for the recordings themselves.
