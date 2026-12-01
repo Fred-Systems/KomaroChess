@@ -87,7 +87,8 @@ fun PlayScreen(
     onAnalysis: () -> Unit,
     onMainLine: () -> Unit,
     onSaveAnalysis: () -> Unit,
-    onFriend: () -> Unit
+    onFriend: () -> Unit,
+    onClock: () -> Unit
 ) {
     val state = vm.boardState.value
     val scroll = rememberScrollState()
@@ -297,6 +298,10 @@ fun PlayScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
+        FilledTonalButton(onClick = onClock, modifier = Modifier.fillMaxWidth(),
+            contentPadding = ButtonDefaults.TextButtonContentPadding) {
+            Text(if (settings.clockEnabled) "Clock: on — configure" else "Turn on chess clock", fontSize = 12.sp)
+        }
         FilledTonalButton(onClick = { if (vm.vsFriend.value) vm.stopFriendGame() else onFriend() },
             modifier = Modifier.fillMaxWidth(),
             contentPadding = ButtonDefaults.TextButtonContentPadding) {

@@ -4,7 +4,9 @@ import android.Manifest
 import android.media.MediaRecorder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -110,6 +112,7 @@ fun CustomCommentatorScreen(
         tick++
     }
 
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Create a commentator", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
@@ -179,5 +182,6 @@ fun CustomCommentatorScreen(
             }) { Text("Save") }
             OutlinedButton(onClick = onDone) { Text("Cancel") }
         }
+    }
     }
 }

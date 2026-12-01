@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +69,7 @@ fun SoundboardScreen(
     var category by remember { mutableStateOf<ClipCategory?>(null) }
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var sortMode by remember { mutableStateOf("Commentator") }
+    var showFilters by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { coordinator.refreshLibraries() }
     val installedIds = libraries.filter { it.installed }.map { it.id }
@@ -99,7 +103,34 @@ fun SoundboardScreen(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        if (query.isNotBlank()) {
+            val suggestions = remember(query, libraries) {
+                val q = query.trim().lowercase()
+                (libraries.flatMap { it.clips }.asSequence()
+                    .flatMap { sequenceOf(it.key, it.label, it.category.label, CommentatorCatalog.nameOf(it.commentatorId)) }
+                    .filter { it.lowercase().contains(q) }
+                    .distinct().take(8).toList())
+            }
+            if (suggestions.isNotEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(6.dp)) {
+                        Text("Suggestions", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        suggestions.forEach { suggestion ->
+                            TextButton(onClick = { query = suggestion }) {
+                                Text(suggestion, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        OutlinedButton(onClick = { showFilters = !showFilters }) {
+            Text(if (showFilters) "Hide filters" else "Show filters", fontSize = 11.sp)
+        }
+        if (showFilters) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LibraryFilter.entries.forEach { f ->
                 FilterChip(
@@ -148,6 +179,7 @@ fun SoundboardScreen(
                     label = { Text(mode, fontSize = 10.sp) }
                 )
             }
+        }
         }
         Spacer(Modifier.height(8.dp))
         Text(

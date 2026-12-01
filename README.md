@@ -41,6 +41,10 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 
 See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
 
+## v1.1.8 changes
+
+Soundboard filters are hidden until **Show filters** is tapped; search stays visible and offers live suggestions. Voices previews a random clip each time, and Import & Add explains each option. The custom-commentator editor has its own solid background. A new **Interrupt** commentary mode stops the current clip and immediately speaks the latest move. Interface density has a wide slider, ten color palettes with previews are available, Green is the default board theme, and a clock button on the Play screen opens full clock setup.
+
 ## v1.1.7 fixes
 
 Filter rows now scroll horizontally instead of stretching, the soundboard has a Show all/reset control and all categories, the commentary log dialog scrolls including its action buttons, and update notes scroll. Knight SAN is now `Nf3` instead of `Kf3`. Added a fully customizable clock (presets plus minutes/increment/delay/time-per-move) for engine games, a play-a-friend mode that flips the board each move, and continuous analysis/evaluation while those panels are enabled.

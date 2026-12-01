@@ -19,13 +19,14 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 enum class CommentaryMode { SINGLE, RANDOM, ROTATION, SILENT }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class AudioMode { BOTH, MOVES_ONLY, COMMENTARY_ONLY, SILENT }
-enum class CommentaryQueueMode { WAIT, CATCHUP, LATEST }
+enum class CommentaryQueueMode { WAIT, CATCHUP, LATEST, INTERRUPT }
 
 data class AppSettings(
     val pieceSet: String = "cburnett",
-    val boardTheme: String = "brown",
+    val boardTheme: String = "green",
     val uiScale: Float = 1.0f,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val themePalette: String = "violet",
     val selectedEngine: String = "aetheris_classic",
     val stockfishLevel: Int = 4,
     val personalityId: String = "default",
@@ -57,6 +58,7 @@ private object Keys {
     val BOARD_THEME = stringPreferencesKey("board_theme")
     val UI_SCALE = floatPreferencesKey("ui_scale")
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val THEME_PALETTE = stringPreferencesKey("theme_palette")
     val ENGINE = stringPreferencesKey("engine")
     val SF_LEVEL = intPreferencesKey("sf_level")
     val PERSONALITY = stringPreferencesKey("personality")
@@ -85,9 +87,10 @@ private object Keys {
 
 private fun read(p: Preferences) = AppSettings(
     pieceSet = p[Keys.PIECE_SET] ?: "cburnett",
-    boardTheme = p[Keys.BOARD_THEME] ?: "brown",
-    uiScale = (p[Keys.UI_SCALE] ?: 1f).coerceIn(0.85f, 1.25f),
+    boardTheme = p[Keys.BOARD_THEME] ?: "green",
+    uiScale = (p[Keys.UI_SCALE] ?: 1f).coerceIn(0.75f, 1.5f),
     themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "DARK") }.getOrDefault(ThemeMode.DARK),
+    themePalette = p[Keys.THEME_PALETTE] ?: "violet",
     selectedEngine = p[Keys.ENGINE] ?: "aetheris_classic",
     stockfishLevel = (p[Keys.SF_LEVEL] ?: 4).coerceIn(1, 12),
     personalityId = p[Keys.PERSONALITY] ?: "default",
@@ -121,6 +124,7 @@ private fun save(p: MutablePreferences, s: AppSettings) {
     p[Keys.BOARD_THEME] = s.boardTheme
     p[Keys.UI_SCALE] = s.uiScale
     p[Keys.THEME_MODE] = s.themeMode.name
+    p[Keys.THEME_PALETTE] = s.themePalette
     p[Keys.ENGINE] = s.selectedEngine
     p[Keys.SF_LEVEL] = s.stockfishLevel
     p[Keys.PERSONALITY] = s.personalityId

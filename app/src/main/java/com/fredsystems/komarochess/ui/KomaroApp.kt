@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
@@ -61,6 +64,7 @@ import com.fredsystems.komarochess.audio.CommentaryLogStore
 import com.fredsystems.komarochess.ui.favorites.FavoritesScreen
 import com.fredsystems.komarochess.ui.play.PlayScreen
 import com.fredsystems.komarochess.ui.play.CommentaryLogDialog
+import com.fredsystems.komarochess.ui.play.ClockSetupDialog
 import com.fredsystems.komarochess.ui.play.MatchSetupDialog
 import com.fredsystems.komarochess.ui.settings.SettingsScreen
 import com.fredsystems.komarochess.ui.settings.PersonaChooserDialog
@@ -125,7 +129,8 @@ fun KomaroApp() {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
-    KomaroTheme(darkTheme = dark) {
+    KomaroTheme(darkTheme = dark, paletteId = settings.themePalette) {
+        CompositionLocalProvider(LocalDensity provides Density(settings.uiScale)) {
         var destination by remember { mutableStateOf(Destination.PLAY) }
         var soundboardFilter by remember { mutableStateOf<String?>(null) }
         var dialog by remember { mutableStateOf<DialogKind?>(null) }
@@ -174,7 +179,8 @@ fun KomaroApp() {
                         onAnalysis = { if (vm.analysisMode.value) vm.exitAnalysis() else vm.enterAnalysis() },
                         onMainLine = { vm.exitAnalysis() },
                         onSaveAnalysis = { vm.saveAnalysis(); info = "Analysis saved" },
-                        onFriend = { vm.startFriendGame(); info = "Friend game started — board flips each move" }
+                        onFriend = { vm.startFriendGame(); info = "Friend game started — board flips each move" },
+                        onClock = { dialog = DialogKind.CLOCK }
                     )
                     Destination.SOUNDBOARD -> SoundboardScreen(coordinator, libraryRepo, soundboardFilter)
                     Destination.FAVORITES -> FavoritesScreen(coordinator, libraryRepo)
@@ -226,6 +232,23 @@ fun KomaroApp() {
                         }
                     }
                 }
+            )
+            DialogKind.CLOCK -> ClockSetupDialog(
+                enabled = settings.clockEnabled,
+                preset = settings.clockPreset,
+                minutes = settings.clockInitialMinutes,
+                increment = settings.clockIncrementSeconds,
+                delay = settings.clockDelaySeconds,
+                perMove = settings.clockTimePerMoveSeconds,
+                onChange = { on, preset, min, inc, delay, perMove ->
+                    appScope.launch {
+                        settingsRepo.update {
+                            it.copy(clockEnabled = on, clockPreset = preset, clockInitialMinutes = min,
+                                clockIncrementSeconds = inc, clockDelaySeconds = delay, clockTimePerMoveSeconds = perMove)
+                        }
+                    }
+                },
+                onDismiss = { dialog = null }
             )
             DialogKind.MATCH -> MatchSetupDialog(
                 active = vm.matchConfig.value != null,
@@ -364,6 +387,6 @@ fun KomaroApp() {
         )
     }
     }
+    }
 }
-
-private enum class DialogKind { ENGINE, LEVELS, NEW_GAME, LOG, LOAD, PERSONA, MATCH }
+private enum class DialogKind { ENGINE, LEVELS, NEW_GAME, LOG, LOAD, PERSONA, MATCH, CLOCK }

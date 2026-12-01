@@ -73,6 +73,7 @@ fun SettingsScreen(
     val scroll = rememberScrollState()
     var boardPicker by remember { mutableStateOf(false) }
     var piecePicker by remember { mutableStateOf(false) }
+    var palettePicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var checking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
@@ -150,6 +151,12 @@ fun SettingsScreen(
                         label = { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 11.sp) }
                     )
                 }
+            }
+            OutlinedButton(onClick = { palettePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("App colors: ${com.fredsystems.komarochess.ui.theme.KomaroPalettes.byId(settings.themePalette).label}")
+            }
+            LabeledSlider("Interface density", settings.uiScale) {
+                scope.launch { settingsRepo.update { s -> s.copy(uiScale = it) } }
             }
             Text("Board theme", fontSize = 12.sp)
             OutlinedButton(onClick = { boardPicker = true }, modifier = Modifier.fillMaxWidth()) {
@@ -233,6 +240,7 @@ fun SettingsScreen(
                         CommentaryQueueMode.WAIT -> "Wait"
                         CommentaryQueueMode.CATCHUP -> "Catch up"
                         CommentaryQueueMode.LATEST -> "Current move"
+                        CommentaryQueueMode.INTERRUPT -> "Interrupt"
                     }
                     FilterChip(
                         selected = settings.commentaryQueueMode == mode,
@@ -242,7 +250,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                "Wait: finish each comment before the next. Catch up: queue every move. Current move: skip old comments and speak about the latest move.",
+                "Wait: finish each comment before the next. Catch up: queue every move. Current move: skip old comments. Interrupt: stop the current comment immediately and say the new move.",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -360,6 +368,12 @@ fun SettingsScreen(
         Spacer(Modifier.height(20.dp))
     }
 
+    if (palettePicker) {
+        ThemePalettePickerDialog(settings.themePalette, onSelect = { id ->
+            scope.launch { settingsRepo.update { it.copy(themePalette = id) } }
+            palettePicker = false
+        }, onDismiss = { palettePicker = false })
+    }
     if (boardPicker) {
         BoardThemePickerDialog(settings.boardTheme, onSelect = { id ->
             scope.launch { settingsRepo.update { it.copy(boardTheme = id) } }

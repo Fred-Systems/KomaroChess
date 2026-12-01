@@ -20,7 +20,13 @@ class AudioQueueController(private val context: Context, private val onCompleted
     private var pendingCompletion: (() -> Unit)? = null
 
     fun enqueue(item: QueueItem) {
-        if (mode == CommentaryQueueMode.LATEST && player != null) queue.clear()
+        when {
+            mode == CommentaryQueueMode.INTERRUPT && player != null -> {
+                queue.clear()
+                clearPlayer()
+            }
+            mode == CommentaryQueueMode.LATEST && player != null -> queue.clear()
+        }
         queue.addLast(item)
         if (player == null && !paused) next()
     }

@@ -207,7 +207,7 @@ fun CommentatorsScreen(
                                 }) { Text("Delete", fontSize = 11.sp) }
                             }
                             TextButton(
-                                onClick = { lib?.clips?.firstOrNull()?.let { coordinator.play(it) } },
+                                onClick = { lib?.clips?.randomOrNull()?.let { coordinator.play(it) } },
                                 enabled = lib?.installed == true
                             ) { Text("Preview", fontSize = 11.sp) }
                             IconButton(onClick = { onOpenSoundboard(def.id) }, enabled = lib?.installed == true) {
@@ -231,16 +231,22 @@ fun CommentatorsScreen(
             onDismissRequest = { showImport = false },
             title = { Text("Import & Add") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Import Dmitlichess ZIP", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Download the repository ZIP from github.com/vincentsimard/dmitlichess, then pick it here. All four commentator folders are found automatically, even under app/ogg/.", fontSize = 10.sp)
                     OutlinedButton(onClick = {
                         showImport = false
                         zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
-                    }) { Text("Import Dmitlichess ZIP") }
+                    }) { Text("Choose ZIP") }
+                    Text("Import extracted folder", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Already unzipped? Select the folder that contains the commentator folders (or a single commentator folder).", fontSize = 10.sp)
                     OutlinedButton(onClick = {
                         showImport = false
                         folderLauncher.launch(null)
-                    }) { Text("Import extracted folder") }
-                    OutlinedButton(onClick = { showImport = false; onAddCustom() }) { Text("Add custom commentator") }
+                    }) { Text("Choose folder") }
+                    Text("Add custom commentator", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Name your own commentator, add a photo, and record your own clips for each move situation with optional variety.", fontSize = 10.sp)
+                    OutlinedButton(onClick = { showImport = false; onAddCustom() }) { Text("Start custom commentator") }
                 }
             },
             confirmButton = { TextButton(onClick = { showImport = false }) { Text("Close") } }
