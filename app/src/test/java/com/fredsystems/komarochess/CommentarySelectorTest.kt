@@ -53,6 +53,14 @@ class CommentarySelectorTest {
         assertEquals("misc", pick!!.key)
     }
 
+    @Test fun castlingKeysDistinguishShortAndLong() {
+        val selector = CommentarySelector(emptyMap())
+        val shortKeys = selector.candidateKeys(MoveContext("O-O", "e1g1", isCastle = true)).map { it.first }
+        val longKeys = selector.candidateKeys(MoveContext("O-O-O", "e1c1", isCastle = true)).map { it.first }
+        assert(shortKeys.contains("O-O") && !shortKeys.contains("O-O-O"))
+        assert(longKeys.contains("O-O-O") && !longKeys.contains("O-O"))
+    }
+
     @Test fun silentModeSelectsNobody() {
         val s = AppSettings(commentaryMode = CommentaryMode.SILENT)
         assertEquals(null, CommentarySelector.chooseCommentator(s, listOf("dmitri"), 0))

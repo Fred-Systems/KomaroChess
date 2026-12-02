@@ -14,7 +14,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 
-data class CommentaryStatus(val text: String = "Silent", val commentator: String = "", val clipLabel: String = "")
+data class CommentaryStatus(
+    val text: String = "Silent",
+    val commentator: String = "",
+    val clipLabel: String = "",
+    val clipPath: String = "",
+    val playing: Boolean = false
+)
 
 class CommentaryCoordinator(
     val context: Context,
@@ -27,6 +33,7 @@ class CommentaryCoordinator(
     val status = MutableStateFlow(CommentaryStatus())
     val log = MutableStateFlow<List<CommentaryLogEntry>>(emptyList())
     val queue = AudioQueueController(context) { key ->
+        status.value = CommentaryStatus()
         if (key != null) scope.launch(Dispatchers.IO) { libraryRepo.markPlayed(key) }
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -69,13 +76,13 @@ class CommentaryCoordinator(
     fun play(clip: Clip) {
         queue.playNow(QueueItem(clip.file, settings.value.commentaryVolume, clip.prefKey))
         remember(clip)
-        status.value = CommentaryStatus("Speaking", clip.commentatorId, clip.label)
+        status.value = CommentaryStatus("Speaking", clip.commentatorId, clip.label, clip.file.absolutePath, true)
     }
 
     fun enqueue(clip: Clip) {
         queue.enqueue(QueueItem(clip.file, settings.value.commentaryVolume, clip.prefKey))
         remember(clip)
-        status.value = CommentaryStatus("Queued", clip.commentatorId, clip.label)
+        status.value = CommentaryStatus("Queued", clip.commentatorId, clip.label, clip.file.absolutePath, false)
     }
 
     private fun remember(clip: Clip) {
@@ -88,14 +95,14 @@ class CommentaryCoordinator(
         queue.playNow(QueueItem(clip.file, settings.value.commentaryVolume, clip.prefKey)) {
             if (cont.isActive) cont.resume(Unit)
         }
-        status.value = CommentaryStatus("Speaking", clip.commentatorId, clip.label)
+        status.value = CommentaryStatus("Speaking", clip.commentatorId, clip.label, clip.file.absolutePath, true)
     }
 
     fun clearLog() { log.value = emptyList() }
 
     fun stop() {
         queue.stop()
-        status.value = CommentaryStatus("Silent")
+        status.value = CommentaryStatus()
     }
 
     fun release() = queue.release()

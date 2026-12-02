@@ -41,6 +41,10 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 
 See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
 
+## v1.1.9 fixes
+
+Soundboard playback state now tracks the exact recording path via collected state, so only the playing clip is marked and it can be paused/resumed; duplicate labels no longer light up together. Search is backed by a cached clip index, Import & Add scrolls with readable text, the clock restarts on New Game, and short (`O-O`) vs long (`O-O-O`) castling selects the correct commentary.
+
 ## v1.1.8 changes
 
 Soundboard filters are hidden until **Show filters** is tapped; search stays visible and offers live suggestions. Voices previews a random clip each time, and Import & Add explains each option. The custom-commentator editor has its own solid background. A new **Interrupt** commentary mode stops the current clip and immediately speaks the latest move. Interface density has a wide slider, ten color palettes with previews are available, Green is the default board theme, and a clock button on the Play screen opens full clock setup.

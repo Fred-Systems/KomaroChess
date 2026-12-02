@@ -118,6 +118,7 @@ class GameViewModel(
         gameResult.value = null
         engineError.value = null
         lastBookMove.value = false
+        if (settings.value.clockEnabled) startClock()
         viewModelScope.launch {
             settingsRepo.update { it.copy(playerColor = colorChoice, flipped = colorChoice == "black") }
         }

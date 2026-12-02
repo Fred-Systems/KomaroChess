@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -231,21 +234,24 @@ fun CommentatorsScreen(
             onDismissRequest = { showImport = false },
             title = { Text("Import & Add") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Import Dmitlichess ZIP", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    Text("Download the repository ZIP from github.com/vincentsimard/dmitlichess, then pick it here. All four commentator folders are found automatically, even under app/ogg/.", fontSize = 10.sp)
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Import Dmitlichess ZIP", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Download the repository ZIP from github.com/vincentsimard/dmitlichess, then pick it here. All four commentator folders are found automatically, even under app/ogg/.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         showImport = false
                         zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
                     }) { Text("Choose ZIP") }
-                    Text("Import extracted folder", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    Text("Already unzipped? Select the folder that contains the commentator folders (or a single commentator folder).", fontSize = 10.sp)
+                    Text("Import extracted folder", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Already unzipped? Select the folder that contains the commentator folders (or a single commentator folder).", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         showImport = false
                         folderLauncher.launch(null)
                     }) { Text("Choose folder") }
-                    Text("Add custom commentator", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    Text("Name your own commentator, add a photo, and record your own clips for each move situation with optional variety.", fontSize = 10.sp)
+                    Text("Add custom commentator", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Text("Name your own commentator, add a photo, and record your own clips for each move situation with optional variety.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { showImport = false; onAddCustom() }) { Text("Start custom commentator") }
                 }
             },

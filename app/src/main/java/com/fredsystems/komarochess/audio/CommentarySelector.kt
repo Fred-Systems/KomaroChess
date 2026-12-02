@@ -56,7 +56,12 @@ class CommentarySelector(
             }
             ctx.isCheckmate -> { add("checkmate", 8f); add(san, 5f) }
             ctx.isCheck -> { add("check", 5f); add(san, 5f) }
-            ctx.isCastle -> { add(if (ctx.uci.contains("h1") || ctx.uci.contains("h8")) "O-O" else "O-O-O", 7f) }
+            ctx.isCastle -> {
+                val destination = ctx.uci.getOrNull(2)?.lowercaseChar()
+                val short = destination == 'g'
+                add(if (short) "O-O" else "O-O-O", 8f)
+                add("castle", 1f)
+            }
             ctx.isCapture -> {
                 add(san, 6f)
                 val piece = san.firstOrNull()?.takeIf { it in "KQRBN" }?.toString().orEmpty()

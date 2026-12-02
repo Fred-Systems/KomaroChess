@@ -64,6 +64,7 @@ fun SoundboardScreen(
 ) {
     val libraries by coordinator.libraries.collectAsState()
     val prefs by coordinator.preferences.collectAsState()
+    val status by coordinator.status.collectAsState()
     var query by remember { mutableStateOf("") }
     var commentator by remember { mutableStateOf(initialCommentator ?: "all") }
     var category by remember { mutableStateOf<ClipCategory?>(null) }
@@ -77,8 +78,12 @@ fun SoundboardScreen(
         if (commentator != "all" && commentator !in installedIds) commentator = "all"
     }
 
-    val searched = SoundboardSearch.filter(
-        libraries = libraries,
+    val allClips = remember(libraries) { libraries.filter { it.installed }.flatMap { it.clips } }
+    val searchIndex = remember(allClips) {
+        allClips.map { it.searchText.lowercase() + " " + CommentatorCatalog.nameOf(it.commentatorId).lowercase() }
+    }
+    val searched = SoundboardSearch.filterClips(
+        clips = allClips,
         preferences = prefs,
         query = query,
         commentator = commentator,
@@ -105,12 +110,16 @@ fun SoundboardScreen(
         )
         Spacer(Modifier.height(6.dp))
         if (query.isNotBlank()) {
-            val suggestions = remember(query, libraries) {
+            val suggestions = remember(query, allClips, searchIndex) {
                 val q = query.trim().lowercase()
-                (libraries.flatMap { it.clips }.asSequence()
-                    .flatMap { sequenceOf(it.key, it.label, it.category.label, CommentatorCatalog.nameOf(it.commentatorId)) }
-                    .filter { it.lowercase().contains(q) }
-                    .distinct().take(8).toList())
+                val words = mutableSetOf<String>()
+                searchIndex.forEachIndexed { i, text ->
+                    if (text.contains(q)) {
+                        words += allClips[i].key
+                        words += CommentatorCatalog.nameOf(allClips[i].commentatorId)
+                    }
+                }
+                words.take(8).toList()
             }
             if (suggestions.isNotEmpty()) {
                 Card(modifier = Modifier.fillMaxWidth(),
@@ -214,9 +223,15 @@ fun SoundboardScreen(
                 ClipRow(
                     clip = clip,
                     pref = prefs[clip.prefKey],
-                    playing = coordinator.status.value.clipLabel == clip.label && coordinator.status.value.text == "Speaking",
-                    onPlay = { coordinator.play(clip) },
-                    onPause = { coordinator.queue.pause() },
+                    playing = status.playing && status.clipPath == clip.file.absolutePath,
+                    onPlay = {
+                        if (status.playing && status.clipPath == clip.file.absolutePath) coordinator.queue.pause()
+                        else coordinator.play(clip)
+                    },
+                    onPause = {
+                        if (coordinator.queue.isPlaying.value) coordinator.queue.pause()
+                        else coordinator.queue.resume()
+                    },
                     onRate = { scope.launch { libraryRepo.rate(clip.prefKey, it) } },
                     onFavorite = { scope.launch { libraryRepo.favorite(clip.prefKey, it) } }
                 )
