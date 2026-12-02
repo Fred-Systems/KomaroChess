@@ -117,6 +117,7 @@ fun KomaroApp() {
     val restoredLog = vm.loadedCommentary.value
     LaunchedEffect(restoredLog) { if (restoredLog.isNotEmpty()) coordinator.log.value = restoredLog }
     val commentRequest by vm.commentaryRequest.collectAsState()
+    val prefs by coordinator.preferences.collectAsState()
     LaunchedEffect(commentRequest) { commentRequest?.let { coordinator.enqueue(it.second.clip) } }
 
     DisposableEffect(Unit) {
@@ -230,6 +231,12 @@ fun KomaroApp() {
                             vm.navigateTo(entry.ply, false)
                             coordinator.playAndWait(entry.clip)
                         }
+                    }
+                },
+                favoriteKeys = prefs.filter { it.value.favorite }.keys.toSet(),
+                onFavorite = { entry ->
+                    appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        libraryRepo.favorite(entry.clip.prefKey, true)
                     }
                 }
             )

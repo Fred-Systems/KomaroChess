@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +39,9 @@ fun CommentaryLogDialog(
     coordinator: CommentaryCoordinator,
     onDismiss: () -> Unit,
     onPlayEntry: (CommentaryLogEntry) -> Unit,
-    onReplayAll: (List<CommentaryLogEntry>) -> Unit
+    onReplayAll: (List<CommentaryLogEntry>) -> Unit,
+    favoriteKeys: Set<String>,
+    onFavorite: (CommentaryLogEntry) -> Unit
 ) {
     val entries by coordinator.log.collectAsState()
     val context = LocalContext.current
@@ -54,7 +57,7 @@ fun CommentaryLogDialog(
                     Text("Play some moves to build a commentary log.", fontSize = 12.sp)
                 } else {
                     entries.forEach { entry ->
-                        LogRow(entry, context, onPlay = { onPlayEntry(entry) })
+                        LogRow(entry, context, entry.clip.prefKey in favoriteKeys, onPlay = { onPlayEntry(entry) }, onFavorite = { onFavorite(entry) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -75,7 +78,13 @@ fun CommentaryLogDialog(
 }
 
 @Composable
-private fun LogRow(entry: CommentaryLogEntry, context: android.content.Context, onPlay: () -> Unit) {
+private fun LogRow(
+    entry: CommentaryLogEntry,
+    context: android.content.Context,
+    isFavorite: Boolean,
+    onPlay: () -> Unit,
+    onFavorite: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -95,6 +104,10 @@ private fun LogRow(entry: CommentaryLogEntry, context: android.content.Context, 
         }
         IconButton(onClick = onPlay, Modifier.size(32.dp)) {
             Icon(Icons.Filled.PlayArrow, "Replay", Modifier.size(16.dp))
+        }
+        IconButton(onClick = onFavorite, Modifier.size(32.dp)) {
+            Icon(Icons.Filled.Favorite, "Favorite", Modifier.size(16.dp),
+                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

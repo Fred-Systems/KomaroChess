@@ -41,6 +41,10 @@ KomaroChess is a real, playable app: no accounts, no servers, no online gameplay
 
 See [docs/ART_CREDITS.md](docs/ART_CREDITS.md) for portrait and sound licensing.
 
+## v1.1.10 changes
+
+Smart-search suggestions close when tapped or when Search is pressed. The custom-commentator editor has readable text and 57 common SAN situations. Balanced and Maximum personas have distinct original robot art; photo galleries support swipe with per-image credits. Density can be raised or lowered with a reset button, opening-book randomness has a slider, the splash screen has animated rings/particles, and log comments can be hearted into Favorites.
+
 ## v1.1.9 fixes
 
 Soundboard playback state now tracks the exact recording path via collected state, so only the playing clip is marked and it can be paused/resumed; duplicate labels no longer light up together. Search is backed by a cached clip index, Import & Add scrolls with readable text, the clock restarts on New Game, and short (`O-O`) vs long (`O-O-O`) castling selects the correct commentary.

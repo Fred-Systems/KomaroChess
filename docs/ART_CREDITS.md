@@ -27,6 +27,10 @@ Images are used with attribution. Copyright licenses do not grant personality/pu
 
 Other personas use original monogram artwork. Users can upload a custom image for any commentator or persona; uploads stay on the device.
 
+## Original artwork
+
+`robot_balanced.png` and `robot_maximum.png` are original robot illustrations generated for KomaroChess. The `gallery_*_2.jpg` and `gallery_*_3.jpg` files are cropped/color variations of the credited photographs above and use the same licenses and authors as their source images.
+
 ## Move sounds
 
 The `classic`, `aetheris`, `wood`, `digital` and `soft` packs under `app/src/main/assets/sounds/` were synthesized for KomaroChess and carry no third-party rights. The "Aetheris-style" pack is an original approximation, **not** the exact Lichess sound.

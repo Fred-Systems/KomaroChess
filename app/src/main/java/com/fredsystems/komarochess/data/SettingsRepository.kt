@@ -32,6 +32,7 @@ data class AppSettings(
     val personalityId: String = "default",
     val openingBookEnabled: Boolean = true,
     val bookVariety: Boolean = true,
+    val bookRandomness: Float = 0.5f,
     val commentaryMode: CommentaryMode = CommentaryMode.SINGLE,
     val selectedCommentator: String = "dmitri",
     val enabledCommentators: Set<String> = setOf("dmitri", "maurice", "yasser", "zugaddict"),
@@ -64,6 +65,7 @@ private object Keys {
     val PERSONALITY = stringPreferencesKey("personality")
     val BOOK = booleanPreferencesKey("book")
     val BOOK_VARIETY = booleanPreferencesKey("book_variety")
+    val BOOK_RANDOMNESS = floatPreferencesKey("book_randomness")
     val COMMENTARY_MODE = stringPreferencesKey("commentary_mode")
     val COMMENTATOR = stringPreferencesKey("commentator")
     val ENABLED_COMMENTATORS = stringSetPreferencesKey("enabled_commentators")
@@ -96,6 +98,7 @@ private fun read(p: Preferences) = AppSettings(
     personalityId = p[Keys.PERSONALITY] ?: "default",
     openingBookEnabled = p[Keys.BOOK] ?: true,
     bookVariety = p[Keys.BOOK_VARIETY] ?: true,
+    bookRandomness = (p[Keys.BOOK_RANDOMNESS] ?: 0.5f).coerceIn(0f, 1f),
     commentaryMode = runCatching { CommentaryMode.valueOf(p[Keys.COMMENTARY_MODE] ?: "SINGLE") }
         .getOrDefault(CommentaryMode.SINGLE),
     selectedCommentator = p[Keys.COMMENTATOR] ?: "dmitri",
@@ -130,6 +133,7 @@ private fun save(p: MutablePreferences, s: AppSettings) {
     p[Keys.PERSONALITY] = s.personalityId
     p[Keys.BOOK] = s.openingBookEnabled
     p[Keys.BOOK_VARIETY] = s.bookVariety
+    p[Keys.BOOK_RANDOMNESS] = s.bookRandomness
     p[Keys.COMMENTARY_MODE] = s.commentaryMode.name
     p[Keys.COMMENTATOR] = s.selectedCommentator
     p[Keys.ENABLED_COMMENTATORS] = s.enabledCommentators

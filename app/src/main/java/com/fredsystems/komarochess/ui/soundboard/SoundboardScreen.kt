@@ -71,6 +71,7 @@ fun SoundboardScreen(
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var sortMode by remember { mutableStateOf("Commentator") }
     var showFilters by remember { mutableStateOf(false) }
+    var suggestionsVisible by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { coordinator.refreshLibraries() }
     val installedIds = libraries.filter { it.installed }.map { it.id }
@@ -101,15 +102,16 @@ fun SoundboardScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = { query = it; suggestionsVisible = true },
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Search recordings, phrases, categories…") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { suggestionsVisible = false })
         )
         Spacer(Modifier.height(6.dp))
-        if (query.isNotBlank()) {
+        if (query.isNotBlank() && suggestionsVisible) {
             val suggestions = remember(query, allClips, searchIndex) {
                 val q = query.trim().lowercase()
                 val words = mutableSetOf<String>()
@@ -127,7 +129,7 @@ fun SoundboardScreen(
                     Column(Modifier.padding(6.dp)) {
                         Text("Suggestions", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         suggestions.forEach { suggestion ->
-                            TextButton(onClick = { query = suggestion }) {
+                            TextButton(onClick = { query = suggestion; suggestionsVisible = false }) {
                                 Text(suggestion, fontSize = 11.sp)
                             }
                         }

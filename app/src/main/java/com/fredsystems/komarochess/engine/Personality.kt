@@ -20,7 +20,7 @@ data class Personality(
 
 object Personalities {
     val all = listOf(
-        Personality("default", "Balanced", "Default engine", "—", "Even, all-round play",
+        Personality("default", "Balanced", "Default engine", "—", "Even, all-round play", "images/robot_balanced.png",
             bio = "The neutral setting: no special bias, just the engine's own balanced judgement."),
         Personality("dmitri", "Dmitri Komarov", "Commentator", "GM", "Solid classical development, warm and practical", "images/komarov.jpg", 42, 68, 45, 70, 52, 7,
             bio = "Bulgarian grandmaster and trainer, famous for warm, rapid commentary. His engine persona prefers sound development and practical, reliable plans."),
@@ -42,7 +42,7 @@ object Personalities {
             bio = "World champion famous for converting the smallest edge into a win, especially in long endgames."),
         Personality("kasparov", "Garry Kasparov", "Archetype", "≈2850", "Dynamic preparation and forcing initiative", "images/kasparov.jpg", 82, 60, 80, 50, 52, 12,
             bio = "Dominant world champion known for opening preparation, dynamic attacks and relentless pressure."),
-        Personality("maximum", "Maximum", "Engine", "Raw", "Full-strength calculation, no personality", null, 50, 50, 50, 50, 50, 12,
+        Personality("maximum", "Maximum", "Engine", "Raw", "Full-strength calculation, no personality", "images/robot_maximum.png", 50, 50, 50, 50, 50, 12,
             bio = "No human-style bias: the engine simply searches as deeply as the selected time allows.")
     )
 

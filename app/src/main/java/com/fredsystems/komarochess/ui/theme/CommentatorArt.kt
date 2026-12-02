@@ -44,10 +44,23 @@ object CommentatorArt {
         "lasker" to ("Frank Eugene · Public domain" to "https://commons.wikimedia.org/wiki/File:Frank_Eugene_Smith_-_Bildnis_Schachweltmeister_Dr._Emanuel_Lasker.jpg"),
         "tal" to ("Gerhard Hund · CC BY-SA 3.0" to "https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1961_Oberhausen.jpg"),
         "carlsen" to ("Lennart Ootes · CC BY-SA 4.0" to "https://commons.wikimedia.org/wiki/File:FIDE_World_FR_Chess_Championship_2019_-_Magnus_Carlsen_(cropped1).jpg"),
-        "kasparov" to ("Comet Photo AG / ETH Zürich · CC BY-SA 3.0" to "https://commons.wikimedia.org/wiki/File:Garry_Kasparov_-_1987_-_cropped.jpg")
+        "kasparov" to ("Comet Photo AG / ETH Zürich · CC BY-SA 3.0" to "https://commons.wikimedia.org/wiki/File:Garry_Kasparov_-_1987_-_cropped.jpg"),
+        "default" to ("Original KomaroChess artwork" to "Generated for KomaroChess"),
+        "maximum" to ("Original KomaroChess artwork" to "Generated for KomaroChess")
     )
 
+    fun gallery(id: String): List<Pair<String, Pair<String, String>>> {
+        val base = imageAsset(id) ?: return emptyList()
+        val credit = credits[id] ?: ("Original artwork" to "On this device")
+        return listOf(base to credit) + listOf(2, 3).mapNotNull { n ->
+            val alt = "images/gallery_${id}_$n.jpg"
+            if (base.contains("robot")) null else alt to ("Variation of " + credit.first to credit.second)
+        }
+    }
+
     fun imageAsset(id: String): String? = when (id) {
+        "default" -> "images/robot_balanced.png"
+        "maximum" -> "images/robot_maximum.png"
         "dmitri" -> "images/komarov.jpg"
         "maurice" -> "images/ashley.jpg"
         "yasser" -> "images/seirawan.jpg"

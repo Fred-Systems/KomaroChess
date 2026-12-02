@@ -114,20 +114,20 @@ fun CustomCommentatorScreen(
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Text("Create a commentator", style = MaterialTheme.typography.titleMedium)
+        Text("Create a commentator", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Name") },
+            label = { Text("Name", color = MaterialTheme.colorScheme.onSurface) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { ensureId(); imageLauncher.launch("image/*") }) {
-            Text("Choose profile image (optional)", fontSize = 12.sp)
+            Text("Choose profile image (optional)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Record a clip for each situation. Record more than once to add variety.", fontSize = 11.sp)
+        Text("Record a clip for each situation. Record more than once to add variety.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(CustomCategories.all, key = { it.key }) { cat ->
@@ -135,7 +135,7 @@ fun CustomCommentatorScreen(
                 val variety = currentId?.let { repo.config(it)?.optJSONObject("variety")?.optBoolean(cat.key, true) } ?: true
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(cat.label, Modifier.weight(1f), fontSize = 12.sp)
+                        Text(cat.label, Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         Switch(checked = variety, onCheckedChange = {
                             val cid = ensureId()
                             repo.setVariety(cid, cat.key, it)
@@ -162,7 +162,7 @@ fun CustomCommentatorScreen(
                                 Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(16.dp))
                             }
                         }
-                        Text("${files.size} clips", fontSize = 10.sp)
+                        Text("${files.size} clips", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

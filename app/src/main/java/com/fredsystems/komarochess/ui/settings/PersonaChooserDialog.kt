@@ -67,19 +67,23 @@ fun PersonaChooserDialog(
 
     viewing?.let { p ->
         val custom = File(context.filesDir, "personas/${p.id}.jpg")
-        val bitmap = remember(p.id, revision) {
-            runCatching {
-                val b = if (custom.exists()) BitmapFactory.decodeFile(custom.absolutePath)
-                else p.imageAsset?.let { context.assets.open(it).use { s -> BitmapFactory.decodeStream(s) } }
-                b?.asImageBitmap()
-            }.getOrNull()
+        val gallery = remember(p.id, revision) {
+            if (custom.exists()) {
+                listOfNotNull(runCatching { BitmapFactory.decodeFile(custom.absolutePath)?.asImageBitmap() }.getOrNull())
+            } else {
+                CommentatorArt.gallery(p.id).mapNotNull { (asset, _) ->
+                    runCatching {
+                        context.assets.open(asset).use { s -> BitmapFactory.decodeStream(s)?.asImageBitmap() }
+                    }.getOrNull()
+                }
+            }
         }
-        val credited = CommentatorArt.credits[p.id]
+        val credits = if (custom.exists()) listOf("User-provided image" to "On this device")
+        else CommentatorArt.gallery(p.id).map { it.second }
         ImageViewerDialog(
-            image = bitmap,
+            images = gallery,
             title = p.name,
-            credit = credited?.first ?: "User-provided image",
-            source = credited?.second ?: "On this device",
+            credits = credits,
             onDismiss = { viewing = null }
         )
     }

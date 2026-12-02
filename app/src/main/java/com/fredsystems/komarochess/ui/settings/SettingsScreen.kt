@@ -158,6 +158,9 @@ fun SettingsScreen(
             LabeledSlider("Interface density", settings.uiScale) {
                 scope.launch { settingsRepo.update { s -> s.copy(uiScale = it) } }
             }
+            OutlinedButton(onClick = {
+                scope.launch { settingsRepo.update { s -> s.copy(uiScale = 1.0f) } }
+            }) { Text("Reset density to default", fontSize = 11.sp) }
             Text("Board theme", fontSize = 12.sp)
             OutlinedButton(onClick = { boardPicker = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(BoardThemes.byId(settings.boardTheme).label)
@@ -208,6 +211,9 @@ fun SettingsScreen(
             }
             SwitchRow("Variety between games", settings.bookVariety) {
                 scope.launch { settingsRepo.update { s -> s.copy(bookVariety = it) } }
+            }
+            LabeledSlider("Book randomness", settings.bookRandomness) {
+                scope.launch { settingsRepo.update { s -> s.copy(bookRandomness = it) } }
             }
             Text(
                 "CC0 Lichess opening names by ECO code, indexed into an offline move tree.",

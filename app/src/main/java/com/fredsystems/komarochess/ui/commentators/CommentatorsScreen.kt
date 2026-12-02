@@ -261,21 +261,23 @@ fun CommentatorsScreen(
 
     viewingId?.let { id ->
         val custom = java.io.File(coordinator.context.filesDir, "avatars/${id}.jpg")
-        val bitmap = remember(id) {
-            runCatching {
-                val b = if (custom.exists()) BitmapFactory.decodeFile(custom.absolutePath)
-                else CommentatorArt.imageAsset(id)?.let { a ->
-                    coordinator.context.assets.open(a).use { BitmapFactory.decodeStream(it) }
+        val gallery = remember(id) {
+            if (custom.exists()) {
+                listOfNotNull(runCatching { BitmapFactory.decodeFile(custom.absolutePath)?.asImageBitmap() }.getOrNull())
+            } else {
+                CommentatorArt.gallery(id).mapNotNull { (asset, _) ->
+                    runCatching {
+                        coordinator.context.assets.open(asset).use { s -> BitmapFactory.decodeStream(s)?.asImageBitmap() }
+                    }.getOrNull()
                 }
-                b?.asImageBitmap()
-            }.getOrNull()
+            }
         }
-        val credit = CommentatorArt.credits[id]
+        val credits = if (custom.exists()) listOf("User-provided image" to "On this device")
+        else CommentatorArt.gallery(id).map { it.second }
         ImageViewerDialog(
-            image = bitmap,
+            images = gallery,
             title = CommentatorCatalog.nameOf(id),
-            credit = credit?.first ?: "User-provided image",
-            source = credit?.second ?: "On this device",
+            credits = credits,
             onDismiss = { viewingId = null }
         )
     }

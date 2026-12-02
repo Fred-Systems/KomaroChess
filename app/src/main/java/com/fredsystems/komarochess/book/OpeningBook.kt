@@ -52,7 +52,7 @@ class OpeningBook(private val random: Random = Random.Default) {
 
     fun size() = tree.size
 
-    fun choose(fen: String, legalUci: List<String>, recent: List<String>, variety: Boolean): String? {
+    fun choose(fen: String, legalUci: List<String>, recent: List<String>, variety: Boolean, randomness: Float = 0.5f): String? {
         val prefix = fenToPrefix[positionKey(fen)] ?: return null
         val children = tree[prefix] ?: return null
         val candidates = children.filter { it.key in legalUci }
@@ -61,7 +61,7 @@ class OpeningBook(private val random: Random = Random.Default) {
         val best = candidates.filter { it.value >= maxOf(1, (top * 0.55).toInt()) }
         if (!variety || best.size == 1) return best.maxByOrNull { it.value }?.key
         val weighted = best.map { (uci, count) ->
-            var weight = Math.pow(count.toDouble(), 1.6)
+            var weight = Math.pow(count.toDouble(), (1.0 - randomness.coerceIn(0f, 1f) * 0.95).coerceIn(0.05, 1.0))
             if (uci in recent.takeLast(4)) weight *= 0.35
             uci to weight
         }

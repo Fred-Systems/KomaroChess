@@ -368,7 +368,7 @@ class GameViewModel(
                 val legal = board.legalMoves().map { it.toString().lowercase(Locale.ROOT) }
                 var uci: String? = null
                 if (s.openingBookEnabled) {
-                    uci = book?.choose(fen, legal, recentBookMoves, s.bookVariety)
+                    uci = book?.choose(fen, legal, recentBookMoves, s.bookVariety, s.bookRandomness)
                     if (uci != null) recentBookMoves += uci
                 }
                 lastBookMove.value = uci != null
